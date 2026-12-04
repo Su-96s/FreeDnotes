@@ -21,6 +21,7 @@ pub fn run() {
             commands::delete_note,
             commands::get_settings,
             commands::save_settings,
+            commands::create_note_window,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

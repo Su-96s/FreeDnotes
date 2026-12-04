@@ -12,9 +12,17 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "FreeDnotes",
-        "width": 800,
-        "height": 600
+        "width": 280,
+        "height": 280,
+        "resizable": true,
+        "minWidth": 200,
+        "minHeight": 160,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "skipTaskbar": true
       }
     ],
     "security": {

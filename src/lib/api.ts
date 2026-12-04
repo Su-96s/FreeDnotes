@@ -6,8 +6,11 @@ export const listNotes = () => invoke<Note[]>("list_notes");
 
 export const getNote = (id: string) => invoke<Note>("get_note", { id });
 
-export const createNote = (color?: string) =>
-  invoke<Note>("create_note", { color: color ?? null });
+export const createNote = (color?: string | null) =>
+  invoke<Note>("create_note", { color });
+
+export const createNoteWindow = (color?: string | null) =>
+  invoke<Note>("create_note_window", { color });
 
 export const saveNote = (note: Note) => invoke<Note>("save_note", { note });
 
