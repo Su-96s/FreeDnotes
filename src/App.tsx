@@ -8,6 +8,7 @@ import {
 import "./App.css";
 import { createNote, getNote, getSettings, listNotes, setMainNote } from "./lib/api";
 import type { Note, Settings } from "./lib/types";
+import HistoryWindow from "./components/HistoryWindow";
 import NoteWindow from "./components/NoteWindow";
 
 /** 从 URL query 中取 ?noteId=xxx */
@@ -22,7 +23,7 @@ function syncNoteId(id: string) {
   window.history.replaceState({}, "", url.toString());
 }
 
-function App() {
+function NoteApp() {
   const [note, setNote] = useState<Note | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -110,6 +111,12 @@ function App() {
   }
 
   return <NoteWindow initial={note} settings={settings} />;
+}
+
+/** 历史窗口复用同一个入口：?view=history 时渲染管理界面。 */
+function App() {
+  const history = new URLSearchParams(window.location.search).get("view");
+  return history === "history" ? <HistoryWindow /> : <NoteApp />;
 }
 
 export default App;

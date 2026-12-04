@@ -1,6 +1,6 @@
 # FreeDnotes 设计文档
 
-> 状态：草案 v0.3（M1–M3 已实现）
+> 状态：草案 v0.4（M1–M4 已实现）
 > 最后更新：2026-12-04
 > 维护者：Su-96s
 
@@ -190,12 +190,13 @@ CREATE TABLE archived_notes (
 CREATE INDEX idx_archived_saved_at ON archived_notes(saved_at DESC);
 CREATE INDEX idx_archived_color ON archived_notes(color);
 
--- 全文搜索（若 FTS5 不可用，回退 LIKE 查询）
-CREATE VIRTUAL TABLE archived_notes_fts USING fts5(
-  plain_text,
-  content='archived_notes',
-  content_rowid='rowid'
-);
+-- 全文搜索：M4 实际使用 LIKE 匹配 plain_text（对中文更稳定），
+-- 以下 FTS5 表作为后续优化项，暂未创建。
+-- CREATE VIRTUAL TABLE archived_notes_fts USING fts5(
+--   plain_text,
+--   content='archived_notes',
+--   content_rowid='rowid'
+-- );
 ```
 
 ### 5.4 归档规则
@@ -326,7 +327,7 @@ CREATE VIRTUAL TABLE archived_notes_fts USING fts5(
 | 界面语言 | 中英文，默认中文，设置中切换 |
 | 重复保存 | 覆盖同一 `noteId` 的快照，不保留版本 |
 
-## 12. 实现进度（v0.3）
+## 12. 实现进度（v0.4）
 
 > 第 3–7 节是最初的设计稿；本节记录当前代码的真实状态，两者冲突时以本节为准。
 
@@ -342,6 +343,9 @@ CREATE VIRTUAL TABLE archived_notes_fts USING fts5(
 - 位置/大小记忆：窗口移动/缩放后写入 notes.json；便签窗口从托盘打开时按记录恢复
 - 中英文切换：设置面板即时生效并持久化
 - 默认尺寸：520×640；默认不透明度：100%
+- M4 历史数据库：`archive.db`（SQLite / WAL / `user_version = 1`）；手动保存快照、删除时软删除、恢复重建活跃便签
+- 历史窗口：关键词搜索（防抖）、包含已删除、按颜色筛选、多选批量删除/恢复；归档变更通过 `archive-changed` 事件实时刷新
+- 搜索实现：当前用 `LIKE` 匹配 `plain_text`（对中文更稳定，`%`/`_` 按字面转义），未启用 FTS5
 
 ### 当前默认值
 
@@ -355,7 +359,6 @@ CREATE VIRTUAL TABLE archived_notes_fts USING fts5(
 
 ### 待完成
 
-- M4 历史数据库：SQLite、归档、搜索、历史窗口
 - 托盘里按便签列出（当前只支持显示全部/隐藏全部）
 - 主窗口尺寸记忆：启动固定 520×640，只恢复位置；其他便签从托盘打开时恢复尺寸
 - 打包发布：msi/exe、绿色版、Release Notes

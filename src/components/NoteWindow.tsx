@@ -13,7 +13,13 @@ import NoteSettings from "./NoteSettings";
 import TiptapEditor from "./TiptapEditor";
 import { translate, type I18nKey } from "../i18n";
 import { useDebouncedSave } from "../hooks/useDebouncedSave";
-import { createNoteWindow, deleteNote, saveNote } from "../lib/api";
+import {
+  createNoteWindow,
+  deleteNote,
+  openHistoryWindow,
+  saveNote,
+  saveNoteToArchive,
+} from "../lib/api";
 import type { Editor } from "@tiptap/react";
 import type { Note, Settings } from "../lib/types";
 
@@ -52,6 +58,8 @@ export default function NoteWindow({ initial, settings }: Props) {
   const [appSettings, setAppSettings] = useState<Settings>(settings);
   const [dirty, setDirty] = useState(false);
   const [active, setActive] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimerRef = useRef<number | undefined>(undefined);
   const noteRef = useRef(note);
   noteRef.current = note;
   const editorRef = useRef<Editor | null>(null);
@@ -230,6 +238,8 @@ export default function NoteWindow({ initial, settings }: Props) {
     setDirty(true);
   };
 
+  const tr = (key: I18nKey) => translate(appSettings.language, key);
+
   const handleCreateNew = async () => {
     try {
       await createNoteWindow(appSettings.defaultColor);
@@ -238,13 +248,44 @@ export default function NoteWindow({ initial, settings }: Props) {
     }
   };
 
+  const showNotice = (text: string) => {
+    setNotice(text);
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => setNotice(null), 2000);
+  };
+
+  useEffect(
+    () => () => {
+      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    },
+    [],
+  );
+
+  const handleSaveToHistory = async () => {
+    setShowMore(false);
+    try {
+      await saveNoteToArchive(noteRef.current.id);
+      showNotice(tr("savedToHistory"));
+    } catch (err) {
+      console.error("保存到历史失败:", err);
+      showNotice(tr("saveHistoryFailed"));
+    }
+  };
+
+  const handleOpenHistory = async () => {
+    setShowMore(false);
+    try {
+      await openHistoryWindow();
+    } catch (err) {
+      console.error("打开历史数据库失败:", err);
+    }
+  };
+
   const noteStyle: CSSProperties = {
     background: hexWithAlpha(note.color, note.opacity),
     borderRadius: `${note.radius}px`,
     boxShadow: shadowFor(note.shadow),
   };
-
-  const tr = (key: I18nKey) => translate(appSettings.language, key);
 
   const handleHeaderMouseDown = (e: ReactMouseEvent<HTMLElement>) => {
     if ((e.target as HTMLElement).closest("button")) return;
@@ -358,11 +399,14 @@ export default function NoteWindow({ initial, settings }: Props) {
               ↷
             </button>
           </div>
-          {dirty && (
-            <span className="save-indicator saving" title={tr("saveNow")}>
-              {tr("saving")}
-            </span>
-          )}
+          <div className="footer-status">
+            {dirty && (
+              <span className="save-indicator saving" title={tr("saveNow")}>
+                {tr("saving")}
+              </span>
+            )}
+            {notice && <span className="save-indicator notice">{notice}</span>}
+          </div>
         </footer>
 
         {showMore && (
@@ -392,13 +436,11 @@ export default function NoteWindow({ initial, settings }: Props) {
               >
                 {tr("settings")}
               </button>
-              <button
-                className="menu-item"
-                disabled
-                title="历史数据库将在 M4 里程碑开放"
-              >
+              <button className="menu-item" onClick={handleSaveToHistory}>
+                {tr("saveToHistory")}
+              </button>
+              <button className="menu-item" onClick={handleOpenHistory}>
                 {tr("history")}
-                <span className="menu-badge">{tr("wip")}</span>
               </button>
             </div>
           </>

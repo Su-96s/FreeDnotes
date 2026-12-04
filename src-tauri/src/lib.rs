@@ -1,3 +1,4 @@
+mod archive;
 mod commands;
 mod models;
 mod storage;
@@ -26,7 +27,7 @@ pub fn run() {
         })
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
-            app.manage(commands::AppState::new(data_dir));
+            app.manage(commands::AppState::new(data_dir)?);
             tray::build_tray(app.handle())?;
 
             // 开机自启时隐藏到托盘
@@ -47,6 +48,11 @@ pub fn run() {
             commands::save_settings,
             commands::create_note_window,
             commands::set_main_note,
+            commands::save_note_to_archive,
+            commands::list_archived_notes,
+            commands::delete_archived_note,
+            commands::restore_archived_note,
+            commands::open_history_window,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

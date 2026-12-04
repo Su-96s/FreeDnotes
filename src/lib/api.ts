@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-import type { Note, Settings } from "./types";
+import type { ArchiveRecord, Note, Settings } from "./types";
 
 export const listNotes = () => invoke<Note[]>("list_notes");
 
@@ -23,3 +23,17 @@ export const saveSettings = (settings: Settings) =>
 
 export const setMainNote = (id: string) =>
   invoke<void>("set_main_note", { id });
+
+export const saveNoteToArchive = (id: string) =>
+  invoke<ArchiveRecord>("save_note_to_archive", { id });
+
+export const listArchivedNotes = (query?: string | null, includeDeleted = false) =>
+  invoke<ArchiveRecord[]>("list_archived_notes", { query, includeDeleted });
+
+export const deleteArchivedNote = (id: string) =>
+  invoke<void>("delete_archived_note", { id });
+
+export const restoreArchivedNote = (id: string) =>
+  invoke<Note>("restore_archived_note", { id });
+
+export const openHistoryWindow = () => invoke<void>("open_history_window");

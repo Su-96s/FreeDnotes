@@ -1,24 +1,27 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::archive::{Archive, ArchiveRecord};
 use crate::models::{now_iso, Note, Settings};
 use crate::storage::Store;
 
 pub struct AppState {
     pub store: Store,
+    pub archive: Archive,
     lock: Mutex<()>,
     main_note_id: Mutex<Option<String>>,
 }
 
 impl AppState {
-    pub fn new(dir: PathBuf) -> Self {
-        Self {
-            store: Store::new(dir),
+    pub fn new(dir: PathBuf) -> Result<Self, String> {
+        Ok(Self {
+            store: Store::new(dir.clone()),
+            archive: Archive::new(dir)?,
             lock: Mutex::new(()),
             main_note_id: Mutex::new(None),
-        }
+        })
     }
 
     fn guard(&self) -> Result<std::sync::MutexGuard<'_, ()>, String> {
@@ -94,16 +97,27 @@ pub fn save_note(state: State<'_, AppState>, mut note: Note) -> CmdResult<Note> 
 }
 
 #[tauri::command]
-pub fn delete_note(state: State<'_, AppState>, id: String) -> CmdResult<()> {
-    let _guard = state.guard()?;
-    let mut notes = state.store.load_notes()?;
-    let before = notes.len();
-    notes.retain(|note| note.id != id);
+pub fn delete_note(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> CmdResult<()> {
+    {
+        let _guard = state.guard()?;
+        let mut notes = state.store.load_notes()?;
+        let before = notes.len();
+        notes.retain(|note| note.id != id);
 
-    if notes.len() == before {
-        return Err(format!("便签不存在: {id}"));
+        if notes.len() == before {
+            return Err(format!("便签不存在: {id}"));
+        }
+        state.store.save_notes(&notes)?;
+
+        // 归档过的便签软删除，仍可从历史窗口找回；从未归档的删除后不可恢复。
+        let _ = state.archive.soft_delete(&id);
     }
-    state.store.save_notes(&notes)
+    let _ = app.emit("archive-changed", ());
+    Ok(())
 }
 
 #[tauri::command]
@@ -142,6 +156,132 @@ pub async fn create_note_window(app: AppHandle, color: Option<String>) -> CmdRes
     };
     open_note_window(&app, &note)?;
     Ok(note)
+}
+
+#[tauri::command]
+pub fn save_note_to_archive(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> CmdResult<ArchiveRecord> {
+    let record = {
+        let _guard = state.guard()?;
+        let note = state
+            .store
+            .load_notes()?
+            .into_iter()
+            .find(|note| note.id == id)
+            .ok_or_else(|| format!("便签不存在: {id}"))?;
+        state.archive.save_snapshot(&note)?
+    };
+    let _ = app.emit("archive-changed", ());
+    Ok(record)
+}
+
+#[tauri::command]
+pub fn list_archived_notes(
+    state: State<'_, AppState>,
+    query: Option<String>,
+    include_deleted: Option<bool>,
+) -> CmdResult<Vec<ArchiveRecord>> {
+    state
+        .archive
+        .list(query.as_deref(), include_deleted.unwrap_or(false))
+}
+
+#[tauri::command]
+pub fn delete_archived_note(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> CmdResult<()> {
+    state.archive.soft_delete(&id)?;
+    let _ = app.emit("archive-changed", ());
+    Ok(())
+}
+
+/// 用历史快照恢复便签并打开窗口。同 id 的活跃便签已存在时直接复用。
+#[tauri::command]
+pub async fn restore_archived_note(app: AppHandle, id: String) -> CmdResult<Note> {
+    let note = {
+        let state = app.state::<AppState>();
+        restore_inner(&state, &id)?
+    };
+    open_note_window(&app, &note)?;
+    let _ = app.emit("archive-changed", ());
+    Ok(note)
+}
+
+fn restore_inner(state: &AppState, id: &str) -> CmdResult<Note> {
+    let _guard = state.guard()?;
+    let record = state
+        .archive
+        .get(id)?
+        .ok_or_else(|| format!("历史记录不存在: {id}"))?;
+
+    let mut notes = state.store.load_notes()?;
+    let note = match notes.iter().find(|note| note.id == id) {
+        Some(existing) => existing.clone(),
+        None => {
+            let note = Note::from_archive(
+                record.note_id.clone(),
+                record.content_html.clone(),
+                record.color.clone(),
+            );
+            notes.push(note.clone());
+            state.store.save_notes(&notes)?;
+            note
+        }
+    };
+    state.archive.clear_deleted(id)?;
+    Ok(note)
+}
+
+/// 打开历史数据库窗口（单实例）。
+#[tauri::command]
+pub async fn open_history_window(app: AppHandle) -> CmdResult<()> {
+    open_history_window_inner(&app)
+}
+
+fn open_history_window_inner(app: &AppHandle) -> CmdResult<()> {
+    use tauri::{WebviewUrl, WebviewWindowBuilder};
+
+    if let Some(existing) = app.get_webview_window("history") {
+        let _ = existing.show();
+        let _ = existing.unminimize();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    let en = app
+        .state::<AppState>()
+        .settings()
+        .map(|settings| settings.language == "en")
+        .unwrap_or(false);
+    let (screen_w, screen_h) = primary_screen_size(app);
+    let w = 760.0;
+    let h = 720.0;
+    let x = ((screen_w - w) / 2.0).max(0.0);
+    let y = ((screen_h - h) / 2.0).max(0.0);
+
+    WebviewWindowBuilder::new(
+        app,
+        "history",
+        WebviewUrl::App("/index.html?view=history".into()),
+    )
+    .title(if en {
+        "FreeDnotes · History"
+    } else {
+        "FreeDnotes · 历史数据库"
+    })
+    .inner_size(w, h)
+    .position(x, y)
+    .min_inner_size(560.0, 480.0)
+    .focused(true)
+    .build()
+    .map_err(|e| format!("打开历史数据库失败: {e}"))?;
+
+    Ok(())
 }
 
 pub(crate) fn create_note_and_open(app: &AppHandle) -> CmdResult<Note> {
@@ -220,6 +360,19 @@ pub(crate) fn hide_all_notes(app: &AppHandle) {
     }
 }
 
+/// 主屏幕逻辑尺寸（CSS 像素）；拿不到显示器时退回 1920×1080。
+fn primary_screen_size(app: &AppHandle) -> (f64, f64) {
+    app.primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| {
+            let scale = m.scale_factor();
+            let size = m.size();
+            (size.width as f64 / scale, size.height as f64 / scale)
+        })
+        .unwrap_or((1920.0, 1080.0))
+}
+
 fn create_note_inner(state: &AppState, color: Option<String>) -> CmdResult<Note> {
     let _guard = state.guard()?;
     let settings = state.store.load_settings()?;
@@ -241,16 +394,7 @@ pub(crate) fn open_note_window(app: &AppHandle, note: &Note) -> CmdResult<()> {
     }
 
     // 主屏幕尺寸 → 居中定位
-    let (screen_w, screen_h) = app
-        .primary_monitor()
-        .ok()
-        .flatten()
-        .and_then(|m| {
-            let scale = m.scale_factor();
-            let psize = m.size();
-            Some((psize.width as f64 / scale, psize.height as f64 / scale))
-        })
-        .unwrap_or((1920.0, 1080.0));
+    let (screen_w, screen_h) = primary_screen_size(app);
 
     let w = if note.width > 0.0 { note.width } else { 520.0 };
     let h = if note.height > 0.0 { note.height } else { 640.0 };
@@ -290,4 +434,64 @@ pub(crate) fn open_note_window(app: &AppHandle, note: &Note) -> CmdResult<()> {
     let win = builder.build().map_err(|e| format!("创建窗口失败: {e}"))?;
     let _ = win.set_always_on_top(note.pinned);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_state() -> AppState {
+        let dir = std::env::temp_dir().join(format!("freednotes-state-{}", uuid::Uuid::new_v4()));
+        AppState::new(dir).unwrap()
+    }
+
+    #[test]
+    fn restore_rebuilds_note_from_archive() {
+        let state = temp_state();
+        let mut note = Note::new("#FFF3B0".to_string());
+        note.content_html = "<p>历史内容</p>".to_string();
+        note.width = 480.0;
+
+        state.store.save_notes(&[note.clone()]).unwrap();
+        state.archive.save_snapshot(&note).unwrap();
+        // 模拟删除活跃便签（归档软删除）
+        state.store.save_notes(&[]).unwrap();
+        state.archive.soft_delete(&note.id).unwrap();
+
+        let restored = restore_inner(&state, &note.id).unwrap();
+        assert_eq!(restored.id, note.id);
+        assert_eq!(restored.content_html, "<p>历史内容</p>");
+        // 窗口尺寸使用默认值，由打开逻辑负责居中
+        assert_eq!(restored.width, 520.0);
+
+        let notes = state.store.load_notes().unwrap();
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].id, note.id);
+
+        let record = state.archive.get(&note.id).unwrap().unwrap();
+        assert!(record.deleted_at.is_none());
+    }
+
+    #[test]
+    fn restore_reuses_active_note() {
+        let state = temp_state();
+        let mut note = Note::new("#FFF3B0".to_string());
+        note.content_html = "<p>归档时的内容</p>".to_string();
+        state.store.save_notes(&[note.clone()]).unwrap();
+        state.archive.save_snapshot(&note).unwrap();
+
+        // 活跃便签在归档后继续编辑过：恢复时不应被旧快照覆盖
+        note.content_html = "<p>更新后的内容</p>".to_string();
+        state.store.save_notes(&[note.clone()]).unwrap();
+
+        let restored = restore_inner(&state, &note.id).unwrap();
+        assert_eq!(restored.content_html, "<p>更新后的内容</p>");
+        assert_eq!(state.store.load_notes().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn restore_missing_record_fails() {
+        let state = temp_state();
+        assert!(restore_inner(&state, "not-exist").is_err());
+    }
 }

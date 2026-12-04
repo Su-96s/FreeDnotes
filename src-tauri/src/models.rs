@@ -39,6 +39,26 @@ impl Note {
             updated_at: now,
         }
     }
+
+    /// 用历史库快照重建一张活跃便签（窗口位置交给打开逻辑居中）。
+    pub fn from_archive(note_id: String, content_html: String, color: String) -> Self {
+        let now = now_iso();
+        Self {
+            id: note_id,
+            content_html,
+            color,
+            radius: 12.0,
+            shadow: 0.6,
+            opacity: 1.0,
+            x: 0.0,
+            y: 0.0,
+            width: 520.0,
+            height: 640.0,
+            pinned: false,
+            created_at: now.clone(),
+            updated_at: now,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
