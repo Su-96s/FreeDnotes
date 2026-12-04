@@ -20,3 +20,6 @@ export const getSettings = () => invoke<Settings>("get_settings");
 
 export const saveSettings = (settings: Settings) =>
   invoke<Settings>("save_settings", { settings });
+
+export const setMainNote = (id: string) =>
+  invoke<void>("set_main_note", { id });

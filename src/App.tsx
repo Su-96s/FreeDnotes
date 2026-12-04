@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
+import {
+  currentMonitor,
+  getCurrentWindow,
+  LogicalPosition,
+} from "@tauri-apps/api/window";
+
 import "./App.css";
-import { createNote, getNote, getSettings, listNotes } from "./lib/api";
+import { createNote, getNote, getSettings, listNotes, setMainNote } from "./lib/api";
 import type { Note, Settings } from "./lib/types";
 import NoteWindow from "./components/NoteWindow";
 
@@ -22,6 +28,39 @@ function App() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const applyNote = async (loaded: Note) => {
+      setNote(loaded);
+      syncNoteId(loaded.id);
+
+      const win = getCurrentWindow();
+      if (win.label !== "main") return;
+
+      try {
+        // 让托盘知道主窗口当前展示的是哪张便签
+        await setMainNote(loaded.id);
+
+        // 主窗口固定使用默认尺寸启动，只恢复上次位置
+        const monitor = await currentMonitor();
+        if (monitor) {
+          const scale = await win.scaleFactor();
+          const screenW = monitor.size.width / scale;
+          const screenH = monitor.size.height / scale;
+
+          if (
+            (loaded.x !== 0 || loaded.y !== 0) &&
+            loaded.x >= 0 &&
+            loaded.y >= 0 &&
+            loaded.x < screenW - 80 &&
+            loaded.y < screenH - 80
+          ) {
+            await win.setPosition(new LogicalPosition(loaded.x, loaded.y));
+          }
+        }
+      } catch (err) {
+        console.warn("恢复主便签位置失败:", err);
+      }
+    };
+
     (async () => {
       try {
         const s = await getSettings();
@@ -31,28 +70,25 @@ function App() {
         const urlId = readNoteId();
         if (urlId) {
           try {
-            setNote(await getNote(urlId));
+            await applyNote(await getNote(urlId));
             return;
           } catch {
             // 便签不存在，继续走下面的逻辑
           }
         }
 
-        // 2. 没有指定 id：打开最近编辑过的便签，而不是每次新建
+        // 2. 打开最近编辑过的便签，而不是每次新建
         const notes = await listNotes();
         if (notes.length > 0) {
           const latest = [...notes].sort((a, b) =>
             b.updatedAt.localeCompare(a.updatedAt),
           )[0];
-          setNote(await getNote(latest.id));
-          syncNoteId(latest.id);
+          await applyNote(await getNote(latest.id));
           return;
         }
 
         // 3. 一条都没有：新建
-        const created = await createNote(s.defaultColor);
-        setNote(created);
-        syncNoteId(created.id);
+        await applyNote(await createNote(s.defaultColor));
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       }

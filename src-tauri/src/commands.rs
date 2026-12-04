@@ -9,6 +9,7 @@ use crate::storage::Store;
 pub struct AppState {
     pub store: Store,
     lock: Mutex<()>,
+    main_note_id: Mutex<Option<String>>,
 }
 
 impl AppState {
@@ -16,11 +17,32 @@ impl AppState {
         Self {
             store: Store::new(dir),
             lock: Mutex::new(()),
+            main_note_id: Mutex::new(None),
         }
     }
 
     fn guard(&self) -> Result<std::sync::MutexGuard<'_, ()>, String> {
         self.lock.lock().map_err(|e| e.to_string())
+    }
+
+    pub fn notes(&self) -> CmdResult<Vec<Note>> {
+        let _guard = self.guard()?;
+        self.store.load_notes()
+    }
+
+    pub fn settings(&self) -> CmdResult<Settings> {
+        let _guard = self.guard()?;
+        self.store.load_settings()
+    }
+
+    pub fn set_main_note(&self, id: Option<String>) {
+        if let Ok(mut guard) = self.main_note_id.lock() {
+            *guard = id;
+        }
+    }
+
+    pub fn main_note(&self) -> Option<String> {
+        self.main_note_id.lock().ok().and_then(|guard| guard.clone())
     }
 }
 
@@ -91,9 +113,22 @@ pub fn get_settings(state: State<'_, AppState>) -> CmdResult<Settings> {
 }
 
 #[tauri::command]
-pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> CmdResult<Settings> {
-    let _guard = state.guard()?;
-    state.store.save_settings(&settings)?;
+pub fn set_main_note(state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    state.set_main_note(Some(id));
+    Ok(())
+}
+
+#[tauri::command]
+pub fn save_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: Settings,
+) -> CmdResult<Settings> {
+    {
+        let _guard = state.guard()?;
+        state.store.save_settings(&settings)?;
+    }
+    let _ = crate::tray::build_tray(&app);
     Ok(settings)
 }
 
@@ -109,6 +144,55 @@ pub async fn create_note_window(app: AppHandle, color: Option<String>) -> CmdRes
     Ok(note)
 }
 
+pub(crate) fn create_note_and_open(app: &AppHandle) -> CmdResult<Note> {
+    let note = {
+        let state = app.state::<AppState>();
+        create_note_inner(&state, None)?
+    };
+    open_note_window(app, &note)?;
+    Ok(note)
+}
+
+/// 显示所有便签：主窗口负责的便签直接显示主窗口，其余便签按需打开/显示。
+pub(crate) fn show_all_notes(app: &AppHandle) -> CmdResult<()> {
+    let state = app.state::<AppState>();
+    let notes = state.notes()?;
+    let main_id = state.main_note();
+
+    if notes.is_empty() {
+        return create_note_and_open(app).map(|_| ());
+    }
+
+    for note in notes {
+        if main_id.as_deref() == Some(note.id.as_str()) {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.set_focus();
+            } else {
+                let _ = open_note_window(app, &note);
+            }
+            continue;
+        }
+
+        let label = format!("note-{}", note.id);
+        if let Some(window) = app.get_webview_window(&label) {
+            let _ = window.show();
+            let _ = window.set_focus();
+        } else {
+            let _ = open_note_window(app, &note);
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn hide_all_notes(app: &AppHandle) {
+    for (label, window) in app.webview_windows() {
+        if label == "main" || label.starts_with("note-") {
+            let _ = window.hide();
+        }
+    }
+}
+
 fn create_note_inner(state: &AppState, color: Option<String>) -> CmdResult<Note> {
     let _guard = state.guard()?;
     let settings = state.store.load_settings()?;
@@ -119,7 +203,7 @@ fn create_note_inner(state: &AppState, color: Option<String>) -> CmdResult<Note>
     Ok(note)
 }
 
-fn open_note_window(app: &AppHandle, note: &Note) -> CmdResult<()> {
+pub(crate) fn open_note_window(app: &AppHandle, note: &Note) -> CmdResult<()> {
     use tauri::{WebviewUrl, WebviewWindowBuilder};
 
     let label = format!("note-{}", note.id);

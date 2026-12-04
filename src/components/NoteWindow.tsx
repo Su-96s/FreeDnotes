@@ -140,11 +140,13 @@ export default function NoteWindow({ initial, settings }: Props) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // 关闭窗口时：空便签直接删除且不归档
+  // 关闭窗口 = 隐藏到托盘；空便签直接删除
   useEffect(() => {
     const win = getCurrentWindow();
-    const setup = async () => {
-      await win.once("tauri://close-requested", async () => {
+    let unlisten: (() => void) | undefined;
+
+    win
+      .onCloseRequested(async () => {
         const html = noteRef.current.contentHtml;
         const isEmpty = !html || html.replace(/<[^>]+>/g, "").trim() === "";
         if (isEmpty) {
@@ -153,11 +155,74 @@ export default function NoteWindow({ initial, settings }: Props) {
           } catch (err) {
             console.warn("删除空便签失败:", err);
           }
+          await win.destroy().catch(() => {});
         }
-        win.destroy().catch(() => {});
+      })
+      .then((fn) => {
+        unlisten = fn;
       });
+
+    return () => {
+      unlisten?.();
     };
-    setup();
+  }, []);
+
+  const handleClose = async () => {
+    const win = getCurrentWindow();
+    const html = noteRef.current.contentHtml;
+    const isEmpty = !html || html.replace(/<[^>]+>/g, "").trim() === "";
+
+    try {
+      if (isEmpty) {
+        await deleteNote(noteRef.current.id);
+        await win.destroy();
+      } else {
+        await win.hide();
+      }
+    } catch (err) {
+      console.error("关闭便签失败:", err);
+    }
+  };
+
+  // 记录窗口位置和尺寸，供下次打开时恢复
+  useEffect(() => {
+    const win = getCurrentWindow();
+    let timer: number | undefined;
+    let disposed = false;
+
+    const schedule = () => {
+      if (disposed) return;
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(async () => {
+        try {
+          const [pos, size, scale] = await Promise.all([
+            win.outerPosition(),
+            win.innerSize(),
+            win.scaleFactor(),
+          ]);
+          if (disposed) return;
+          setNote((prev) => ({
+            ...prev,
+            x: pos.x / scale,
+            y: pos.y / scale,
+            width: size.width / scale,
+            height: size.height / scale,
+          }));
+        } catch (err) {
+          console.warn("保存窗口位置失败:", err);
+        }
+      }, 400);
+    };
+
+    const unlistenMove = win.onMoved(schedule);
+    const unlistenResize = win.onResized(schedule);
+
+    return () => {
+      disposed = true;
+      if (timer) window.clearTimeout(timer);
+      unlistenMove.then((fn) => fn());
+      unlistenResize.then((fn) => fn());
+    };
   }, []);
 
   const updateNote = (patch: Partial<Note>) => {
@@ -255,7 +320,7 @@ export default function NoteWindow({ initial, settings }: Props) {
             <button
               className="na-btn close"
               title={tr("closeNote")}
-              onClick={() => getCurrentWindow().close()}
+              onClick={handleClose}
             >
               ✕
             </button>
