@@ -53,6 +53,13 @@ button {
   gap: 10px;
   padding: 0 12px 0 14px;
   flex-shrink: 0;
+  cursor: grab;
+}
+.note-header:active {
+  cursor: grabbing;
+}
+.note-header button {
+  cursor: pointer;
 }
 
 .new-note {
@@ -65,7 +72,6 @@ button {
   transition: background 0.15s, opacity 0.15s;
 }
 .new-note:hover {
-  background: rgba(0, 0, 0, 0.07);
   opacity: 1;
 }
 
@@ -97,18 +103,15 @@ button {
   transition: background 0.15s, opacity 0.15s;
 }
 .na-btn:hover {
-  background: rgba(0, 0, 0, 0.08);
   opacity: 1;
 }
 .na-btn.active {
   opacity: 1;
-  background: rgba(0, 0, 0, 0.1);
 }
 .na-btn.more {
   font-size: 20px;
 }
 .na-btn.close:hover {
-  background: rgba(200, 40, 40, 0.15);
   color: #b32020;
 }
 
@@ -232,10 +235,10 @@ button {
   gap: 2px;
   padding: 4px 6px;
   border-radius: 9px;
-  background: rgba(28, 28, 30, 0.94);
-  color: #f2f2f2;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(12px);
+  background: #ffffff;
+  color: #2b2b2b;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
   z-index: 60;
 }
 
@@ -253,10 +256,11 @@ button {
   transition: background 0.15s;
 }
 .bb-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
+  color: #000000;
 }
 .bb-btn.active {
-  background: rgba(255, 255, 255, 0.18);
+  color: #000000;
+  font-weight: 800;
 }
 .bb-step {
   font-size: 11px;
@@ -265,14 +269,14 @@ button {
   min-width: 22px;
   text-align: center;
   font-size: 11px;
-  opacity: 0.82;
+  opacity: 0.55;
   font-variant-numeric: tabular-nums;
 }
 .bb-sep {
   width: 1px;
   height: 16px;
   margin: 0 4px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.12);
   flex-shrink: 0;
 }
 .bb-color {
@@ -286,14 +290,14 @@ button {
   cursor: pointer;
 }
 .bb-color:hover {
-  background: rgba(255, 255, 255, 0.12);
+  color: #000000;
 }
 .bb-color-a {
   font-size: 13px;
   font-weight: 700;
   line-height: 1;
   padding-bottom: 1px;
-  border-bottom: 3px solid #fff;
+  border-bottom: 3px solid currentColor;
 }
 .bb-color input[type="color"] {
   position: absolute;
@@ -335,10 +339,14 @@ button {
   font-size: 12.5px;
   text-align: left;
   color: inherit;
-  transition: background 0.15s;
+  transition: color 0.15s, transform 0.15s;
+}
+.menu-item + .menu-item {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 .menu-item:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  transform: translateX(2px);
 }
 .menu-item:disabled {
   opacity: 0.42;
@@ -389,7 +397,6 @@ button {
 }
 .sp-close:hover {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.12);
 }
 
 .sp-section {
@@ -498,7 +505,6 @@ button {
   transition: background 0.15s, opacity 0.15s;
 }
 .foot-btn:hover {
-  background: rgba(0, 0, 0, 0.07);
   opacity: 1;
 }
 

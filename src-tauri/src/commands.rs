@@ -141,8 +141,8 @@ fn open_note_window(app: &AppHandle, note: &Note) -> CmdResult<()> {
         })
         .unwrap_or((1920.0, 1080.0));
 
-    let w = (if note.width > 0.0 { note.width } else { 820.0 }).min(screen_w * 0.92);
-    let h = (if note.height > 0.0 { note.height } else { 1250.0 }).min(screen_h * 0.92);
+    let w = if note.width > 0.0 { note.width } else { 820.0 };
+    let h = if note.height > 0.0 { note.height } else { 1250.0 };
     let x = if note.x != 0.0 || note.y != 0.0 {
         note.x
     } else {

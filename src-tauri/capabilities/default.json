@@ -19,6 +19,7 @@
     "core:window:allow-create",
     "core:webview:allow-create-webview-window",
     "core:window:allow-primary-monitor",
-    "core:window:allow-current-monitor"
+    "core:window:allow-current-monitor",
+    "core:window:allow-start-dragging"
   ]
 }

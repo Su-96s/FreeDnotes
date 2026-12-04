@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 
 import NoteSettings from "./NoteSettings";
 import TiptapEditor from "./TiptapEditor";
@@ -110,10 +110,16 @@ export default function NoteWindow({ initial, settings }: Props) {
     boxShadow: shadowFor(note.shadow),
   };
 
+  const handleHeaderMouseDown = (e: ReactMouseEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    e.preventDefault();
+    getCurrentWindow().startDragging().catch(() => {});
+  };
+
   return (
     <div className="window-shell">
       <div className="note-window" style={noteStyle}>
-        <header className="note-header">
+        <header className="note-header" onMouseDown={handleHeaderMouseDown}>
           <button
             className="new-note"
             title="新增便签"
@@ -122,7 +128,7 @@ export default function NoteWindow({ initial, settings }: Props) {
           >
             ＋ 新增便签
           </button>
-          <div className="note-drag" data-tauri-drag-region />
+          <div className="note-drag" />
           <div
             className="note-header-actions"
             onMouseDown={(e) => e.stopPropagation()}
