@@ -1,5 +1,11 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 
 import NoteSettings from "./NoteSettings";
 import TiptapEditor from "./TiptapEditor";
@@ -7,6 +13,27 @@ import { useDebouncedSave } from "../hooks/useDebouncedSave";
 import { createNoteWindow, deleteNote, saveNote } from "../lib/api";
 import type { Editor } from "@tiptap/react";
 import type { Note, Settings } from "../lib/types";
+
+type ResizeDir =
+  | "North"
+  | "South"
+  | "East"
+  | "West"
+  | "NorthEast"
+  | "NorthWest"
+  | "SouthEast"
+  | "SouthWest";
+
+const RESIZE_HANDLES: { dir: ResizeDir; className: string }[] = [
+  { dir: "North", className: "rh-n" },
+  { dir: "South", className: "rh-s" },
+  { dir: "West", className: "rh-w" },
+  { dir: "East", className: "rh-e" },
+  { dir: "NorthWest", className: "rh-nw" },
+  { dir: "NorthEast", className: "rh-ne" },
+  { dir: "SouthWest", className: "rh-sw" },
+  { dir: "SouthEast", className: "rh-se" },
+];
 
 interface Props {
   initial: Note;
@@ -19,6 +46,7 @@ export default function NoteWindow({ initial, settings }: Props) {
   const [showMore, setShowMore] = useState(false);
   const [showStyle, setShowStyle] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [active, setActive] = useState(true);
   const noteRef = useRef(note);
   noteRef.current = note;
 
@@ -35,6 +63,18 @@ export default function NoteWindow({ initial, settings }: Props) {
     },
     500,
   );
+
+  // 窗口获得/失去焦点：控制菜单栏显示或自动隐藏
+  useEffect(() => {
+    const win = getCurrentWindow();
+    const unlisten = win.onFocusChanged(({ payload: focused }) => {
+      setActive(focused);
+      if (!focused) setShowMore(false);
+    });
+    return () => {
+      unlisten.then((f) => f());
+    };
+  }, []);
 
   // 置顶状态 → 同步到窗口
   useEffect(() => {
@@ -116,9 +156,32 @@ export default function NoteWindow({ initial, settings }: Props) {
     getCurrentWindow().startDragging().catch(() => {});
   };
 
+  const startResize =
+    (dir: ResizeDir) => (e: ReactMouseEvent<HTMLElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      getCurrentWindow().startResizeDragging(dir).catch(() => {});
+    };
+
   return (
-    <div className="window-shell">
-      <div className="note-window" style={noteStyle}>
+    <div
+      className="window-shell"
+      onMouseDown={() => {
+        if (!active) setActive(true);
+      }}
+    >
+      {RESIZE_HANDLES.map(({ dir, className }) => (
+        <div
+          key={dir}
+          className={`resize-handle ${className}`}
+          onMouseDown={startResize(dir)}
+        />
+      ))}
+
+      <div
+        className={`note-window${active ? "" : " idle"}`}
+        style={noteStyle}
+      >
         <header className="note-header" onMouseDown={handleHeaderMouseDown}>
           <button
             className="new-note"
@@ -128,7 +191,6 @@ export default function NoteWindow({ initial, settings }: Props) {
           >
             ＋ 新增便签
           </button>
-          <div className="note-drag" />
           <div
             className="note-header-actions"
             onMouseDown={(e) => e.stopPropagation()}
@@ -172,12 +234,11 @@ export default function NoteWindow({ initial, settings }: Props) {
         </main>
 
         <footer className="note-footer">
-          <span
-            className={`save-indicator${dirty ? " saving" : " saved"}`}
-            title="Ctrl+S 立即保存"
-          >
-            {dirty ? "保存中…" : "已保存"}
-          </span>
+          {dirty && (
+            <span className="save-indicator saving" title="Ctrl+S 立即保存">
+              保存中…
+            </span>
+          )}
           <div className="footer-actions">
             <button
               className="foot-btn"

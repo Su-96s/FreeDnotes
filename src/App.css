@@ -33,6 +33,7 @@ button {
 .window-shell {
   height: 100%;
   padding: 14px;
+  position: relative;
 }
 
 /* ====== 便签卡片 ====== */
@@ -45,14 +46,30 @@ button {
   user-select: none;
 }
 
+/* 失焦后只保留背景与正文 */
+.note-header,
+.note-footer {
+  transition: opacity 0.18s ease;
+}
+.note-window.idle .note-header,
+.note-window.idle .note-footer {
+  opacity: 0;
+  pointer-events: none;
+}
+.note-window.idle .editor-wrap {
+  background: transparent;
+  border-color: transparent;
+}
+
 /* ====== 顶部栏 ====== */
 .note-header {
   height: 46px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px 0 14px;
+  padding: 0 112px 0 14px;
   flex-shrink: 0;
+  position: relative;
   cursor: grab;
 }
 .note-header:active {
@@ -75,19 +92,75 @@ button {
   opacity: 1;
 }
 
-.note-drag {
-  flex: 1;
-  height: 100%;
-  cursor: grab;
-}
-.note-drag:active {
-  cursor: grabbing;
-}
-
 .note-header-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+/* ====== 边缘缩放热区 ====== */
+.resize-handle {
+  position: absolute;
+  z-index: 70;
+}
+.rh-n {
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.rh-s {
+  bottom: 0;
+  left: 14px;
+  right: 14px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.rh-w {
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.rh-e {
+  right: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.rh-nw {
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+}
+.rh-ne {
+  top: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nesw-resize;
+}
+.rh-sw {
+  bottom: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nesw-resize;
+}
+.rh-se {
+  bottom: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
 }
 
 .na-btn {
@@ -485,6 +558,9 @@ button {
   font-size: 11px;
   color: rgba(0, 0, 0, 0.38);
 }
+.save-indicator {
+  font-size: 10px;
+}
 .save-indicator.saving {
   color: rgba(180, 105, 15, 0.95);
 }
@@ -492,6 +568,7 @@ button {
   display: flex;
   align-items: center;
   gap: 2px;
+  margin-left: auto;
 }
 .foot-btn {
   width: 26px;
