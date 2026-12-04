@@ -32,7 +32,7 @@ button {
 /* ====== 外层：给阴影留出空间 ====== */
 .window-shell {
   height: 100%;
-  padding: 10px;
+  padding: 12px;
   position: relative;
 }
 
@@ -185,6 +185,13 @@ button {
 .na-btn.active {
   opacity: 1;
 }
+.na-btn.pin {
+  color: inherit;
+}
+.na-btn.pin.active {
+  color: #d9363e;
+  opacity: 1;
+}
 .na-btn.more {
   font-size: 20px;
 }
@@ -197,7 +204,7 @@ button {
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: 0 12px;
+  padding: 4px 12px;
 }
 
 .editor-wrap {
@@ -205,7 +212,7 @@ button {
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: 8px 12px;
+  padding: 12px 14px;
   background: rgba(255, 255, 255, 0.45);
   border: 1px solid rgba(0, 0, 0, 0.07);
   border-radius: 12px;
@@ -294,11 +301,22 @@ button {
 }
 .editor-content .ProseMirror ul[data-type="taskList"] li > label {
   flex-shrink: 0;
-  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  height: 1.75em;
+  margin-top: 0;
+}
+.editor-content .ProseMirror ul[data-type="taskList"] li > label > input[type="checkbox"] {
+  margin: 0;
+  width: 15px;
+  height: 15px;
 }
 .editor-content .ProseMirror ul[data-type="taskList"] li > div {
   flex: 1;
   min-width: 0;
+}
+.editor-content .ProseMirror ul[data-type="taskList"] li > div > p {
+  margin: 0;
 }
 .editor-content .ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div > p {
   text-decoration: line-through;

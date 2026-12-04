@@ -1,5 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -49,6 +50,19 @@ export default function NoteWindow({ initial, settings }: Props) {
   const [active, setActive] = useState(true);
   const noteRef = useRef(note);
   noteRef.current = note;
+  const editorRef = useRef<Editor | null>(null);
+  editorRef.current = editor;
+  const lastColorPickRef = useRef(0);
+
+  // 窗口失焦：收起菜单、隐藏悬浮条，必要时关闭样式面板
+  const handleWindowBlur = useCallback(() => {
+    setActive(false);
+    setShowMore(false);
+    editorRef.current?.commands.blur();
+    if (Date.now() - lastColorPickRef.current > 4000) {
+      setShowStyle(false);
+    }
+  }, []);
 
   // 防抖自动保存
   useDebouncedSave(
@@ -68,13 +82,22 @@ export default function NoteWindow({ initial, settings }: Props) {
   useEffect(() => {
     const win = getCurrentWindow();
     const unlisten = win.onFocusChanged(({ payload: focused }) => {
-      setActive(focused);
-      if (!focused) setShowMore(false);
+      if (focused) {
+        setActive(true);
+      } else {
+        handleWindowBlur();
+      }
     });
     return () => {
       unlisten.then((f) => f());
     };
-  }, []);
+  }, [handleWindowBlur]);
+
+  // 浏览器层面的兜底：点击到其他应用时同样收起所有浮层
+  useEffect(() => {
+    window.addEventListener("blur", handleWindowBlur);
+    return () => window.removeEventListener("blur", handleWindowBlur);
+  }, [handleWindowBlur]);
 
   // 置顶状态 → 同步到窗口
   useEffect(() => {
@@ -196,11 +219,19 @@ export default function NoteWindow({ initial, settings }: Props) {
             onMouseDown={(e) => e.stopPropagation()}
           >
             <button
-              className={`na-btn${note.pinned ? " active" : ""}`}
+              className={`na-btn pin${note.pinned ? " active" : ""}`}
               title={note.pinned ? "取消置顶" : "置顶"}
               onClick={() => updateNote({ pinned: !note.pinned })}
             >
-              📌
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z" />
+              </svg>
             </button>
             <button
               className={`na-btn more${showMore ? " active" : ""}`}
@@ -298,6 +329,9 @@ export default function NoteWindow({ initial, settings }: Props) {
               settings={settings}
               onChange={updateNote}
               onClose={() => setShowStyle(false)}
+              onColorPickerOpened={() => {
+                lastColorPickRef.current = Date.now();
+              }}
             />
           </>
         )}

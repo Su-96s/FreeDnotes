@@ -5,6 +5,7 @@ interface Props {
   settings: Settings;
   onChange: (patch: Partial<Note>) => void;
   onClose: () => void;
+  onColorPickerOpened: () => void;
 }
 
 export default function NoteSettings({
@@ -12,6 +13,7 @@ export default function NoteSettings({
   settings,
   onChange,
   onClose,
+  onColorPickerOpened,
 }: Props) {
   return (
     <div
@@ -41,11 +43,16 @@ export default function NoteSettings({
               onClick={() => onChange({ color: c })}
             />
           ))}
-          <label className="sp-custom" title="自定义颜色">
+          <label
+            className="sp-custom"
+            title="自定义颜色"
+            onMouseDown={onColorPickerOpened}
+          >
             <span>＋</span>
             <input
               type="color"
               value={note.color}
+              onMouseDown={onColorPickerOpened}
               onChange={(e) => onChange({ color: e.target.value })}
             />
           </label>

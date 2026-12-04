@@ -60,8 +60,7 @@ export default function TiptapEditor({
           editor={editor}
           className="bubble-toolbar"
           shouldShow={({ editor, state }) =>
-            !state.selection.empty ||
-            (editor.isFocused && state.doc.textContent.trim().length > 0)
+            editor.isFocused && state.doc.textContent.trim().length > 0
           }
           updateDelay={80}
           options={{ placement: "top", offset: 8 }}
