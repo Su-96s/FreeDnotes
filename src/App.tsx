@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "./App.css";
 import { createNote, getNote, getSettings, listNotes } from "./lib/api";
 import type { Note, Settings } from "./lib/types";
 import NoteWindow from "./components/NoteWindow";
