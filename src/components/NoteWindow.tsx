@@ -234,11 +234,6 @@ export default function NoteWindow({ initial, settings }: Props) {
         </main>
 
         <footer className="note-footer">
-          {dirty && (
-            <span className="save-indicator saving" title="Ctrl+S 立即保存">
-              保存中…
-            </span>
-          )}
           <div className="footer-actions">
             <button
               className="foot-btn"
@@ -257,6 +252,11 @@ export default function NoteWindow({ initial, settings }: Props) {
               ↷
             </button>
           </div>
+          {dirty && (
+            <span className="save-indicator saving" title="Ctrl+S 立即保存">
+              保存中…
+            </span>
+          )}
         </footer>
 
         {showMore && (

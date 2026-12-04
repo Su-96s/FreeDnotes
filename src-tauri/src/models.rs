@@ -29,7 +29,7 @@ impl Note {
             color,
             radius: 12.0,
             shadow: 0.6,
-            opacity: 0.6,
+            opacity: 1.0,
             x: 0.0,
             y: 0.0,
             width: 820.0,

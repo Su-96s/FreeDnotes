@@ -32,7 +32,7 @@ button {
 /* ====== 外层：给阴影留出空间 ====== */
 .window-shell {
   height: 100%;
-  padding: 14px;
+  padding: 10px;
   position: relative;
 }
 
@@ -49,10 +49,14 @@ button {
 /* 失焦后只保留背景与正文 */
 .note-header,
 .note-footer {
-  transition: opacity 0.18s ease;
+  overflow: hidden;
+  transition: opacity 0.18s ease, height 0.18s ease, padding 0.18s ease;
 }
 .note-window.idle .note-header,
 .note-window.idle .note-footer {
+  height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
   opacity: 0;
   pointer-events: none;
 }
@@ -63,11 +67,11 @@ button {
 
 /* ====== 顶部栏 ====== */
 .note-header {
-  height: 46px;
+  height: 40px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 112px 0 14px;
+  padding: 0 112px 0 12px;
   flex-shrink: 0;
   position: relative;
   cursor: grab;
@@ -94,7 +98,7 @@ button {
 
 .note-header-actions {
   position: absolute;
-  top: 8px;
+  top: 5px;
   right: 8px;
   display: flex;
   align-items: center;
@@ -193,7 +197,7 @@ button {
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: 2px 14px 6px;
+  padding: 0 12px;
 }
 
 .editor-wrap {
@@ -201,7 +205,7 @@ button {
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: 16px 18px;
+  padding: 8px 12px;
   background: rgba(255, 255, 255, 0.45);
   border: 1px solid rgba(0, 0, 0, 0.07);
   border-radius: 12px;
@@ -549,8 +553,8 @@ button {
 
 /* ====== 底部状态栏 ====== */
 .note-footer {
-  height: 32px;
-  padding: 0 14px;
+  height: 28px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -560,6 +564,7 @@ button {
 }
 .save-indicator {
   font-size: 10px;
+  margin-left: auto;
 }
 .save-indicator.saving {
   color: rgba(180, 105, 15, 0.95);
@@ -568,7 +573,6 @@ button {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-left: auto;
 }
 .foot-btn {
   width: 26px;
