@@ -4,74 +4,81 @@ interface Props {
   note: Note;
   settings: Settings;
   onChange: (patch: Partial<Note>) => void;
+  onClose: () => void;
 }
 
-export default function NoteSettings({ note, settings, onChange }: Props) {
+export default function NoteSettings({ note, settings, onChange, onClose }: Props) {
   return (
-    <div className="note-settings" onMouseDown={(e) => e.stopPropagation()}>
-      <label className="ns-row">
-        <span>颜色</span>
-        <input
-          type="color"
-          value={note.color}
-          onChange={(e) => onChange({ color: e.target.value })}
-        />
-        <div className="ns-presets">
+    <div
+      className="settings-popover"
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <div className="sp-header">
+        <span>外观设置</span>
+        <button className="sp-close" title="关闭" onClick={onClose}>
+          ✕
+        </button>
+      </div>
+
+      <section className="sp-section">
+        <div className="sp-label">颜色</div>
+        <div className="sp-colors">
           {settings.customPalette.map((c, i) => (
             <button
               key={i}
               type="button"
-              className="ns-swatch"
+              className={`sp-swatch${
+                note.color.toLowerCase() === c.toLowerCase() ? " active" : ""
+              }`}
               style={{ background: c }}
               title={`预设 ${i + 1}`}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => onChange({ color: c })}
             />
           ))}
+          <label className="sp-custom" title="自定义颜色">
+            <span>＋</span>
+            <input
+              type="color"
+              value={note.color}
+              onChange={(e) => onChange({ color: e.target.value })}
+            />
+          </label>
         </div>
-      </label>
+      </section>
 
-      <label className="ns-row">
-        <span>圆角</span>
-        <input
-          type="range"
+      <section className="sp-section">
+        <SliderRow
+          label="圆角"
           min={0}
           max={24}
           step={1}
           value={note.radius}
-          onChange={(e) => onChange({ radius: Number(e.target.value) })}
+          display={`${Math.round(note.radius)}px`}
+          onChange={(v) => onChange({ radius: v })}
         />
-        <span className="ns-val">{Math.round(note.radius)}px</span>
-      </label>
-
-      <label className="ns-row">
-        <span>阴影</span>
-        <input
-          type="range"
+        <SliderRow
+          label="阴影"
           min={0}
           max={1}
           step={0.05}
           value={note.shadow}
-          onChange={(e) => onChange({ shadow: Number(e.target.value) })}
+          display={note.shadow.toFixed(2)}
+          onChange={(v) => onChange({ shadow: v })}
         />
-        <span className="ns-val">{note.shadow.toFixed(2)}</span>
-      </label>
-
-      <label className="ns-row">
-        <span>透明</span>
-        <input
-          type="range"
+        <SliderRow
+          label="透明度"
           min={0.3}
           max={1}
           step={0.05}
           value={note.opacity}
-          onChange={(e) => onChange({ opacity: Number(e.target.value) })}
+          display={`${Math.round(note.opacity * 100)}%`}
+          onChange={(v) => onChange({ opacity: v })}
         />
-        <span className="ns-val">{Math.round(note.opacity * 100)}%</span>
-      </label>
+      </section>
 
-      <label className="ns-row">
-        <span>置顶</span>
+      <label className="sp-toggle">
+        <span>窗口置顶</span>
         <input
           type="checkbox"
           checked={note.pinned}
@@ -79,5 +86,40 @@ export default function NoteSettings({ note, settings, onChange }: Props) {
         />
       </label>
     </div>
+  );
+}
+
+interface SliderRowProps {
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  display: string;
+  onChange: (value: number) => void;
+}
+
+function SliderRow({
+  label,
+  min,
+  max,
+  step,
+  value,
+  display,
+  onChange,
+}: SliderRowProps) {
+  return (
+    <label className="sp-slider">
+      <span>{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      <span className="sp-val">{display}</span>
+    </label>
   );
 }

@@ -26,6 +26,7 @@ export default function TiptapEditor({ contentHtml, onChange, editorRef }: Props
       Placeholder.configure({ placeholder: "写点什么…" }),
     ],
     content: contentHtml || "<p></p>",
+    autofocus: "end",
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
   });
 

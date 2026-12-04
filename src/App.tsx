@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getNote, createNote, getSettings } from "./lib/api";
+import { createNote, getNote, getSettings, listNotes } from "./lib/api";
 import type { Note, Settings } from "./lib/types";
 import NoteWindow from "./components/NoteWindow";
 
@@ -7,6 +7,12 @@ import NoteWindow from "./components/NoteWindow";
 function readNoteId(): string | null {
   const params = new URLSearchParams(window.location.search);
   return params.get("noteId");
+}
+
+function syncNoteId(id: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("noteId", id);
+  window.history.replaceState({}, "", url.toString());
 }
 
 function App() {
@@ -20,21 +26,32 @@ function App() {
         const s = await getSettings();
         setSettings(s);
 
-        let id = readNoteId();
-        if (id) {
+        // 1. URL 指定了便签
+        const urlId = readNoteId();
+        if (urlId) {
           try {
-            setNote(await getNote(id));
+            setNote(await getNote(urlId));
             return;
           } catch {
-            // 指定 id 不存在，回退到创建新便签
+            // 便签不存在，继续走下面的逻辑
           }
         }
-        // 没有 id 或找不到 → 创建新便签并通过 URL 同步 id（便于后续刷新）
-        const n = await createNote(s.defaultColor);
-        setNote(n);
-        const url = new URL(window.location.href);
-        url.searchParams.set("noteId", n.id);
-        window.history.replaceState({}, "", url.toString());
+
+        // 2. 没有指定 id：打开最近编辑过的便签，而不是每次新建
+        const notes = await listNotes();
+        if (notes.length > 0) {
+          const latest = [...notes].sort((a, b) =>
+            b.updatedAt.localeCompare(a.updatedAt),
+          )[0];
+          setNote(await getNote(latest.id));
+          syncNoteId(latest.id);
+          return;
+        }
+
+        // 3. 一条都没有：新建
+        const created = await createNote(s.defaultColor);
+        setNote(created);
+        syncNoteId(created.id);
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       }
@@ -43,8 +60,10 @@ function App() {
 
   if (error) {
     return (
-      <div className="boot-error">
-        <p>加载便签失败：{error}</p>
+      <div className="window-shell">
+        <div className="boot-error">
+          <p>加载便签失败：{error}</p>
+        </div>
       </div>
     );
   }

@@ -141,8 +141,8 @@ fn open_note_window(app: &AppHandle, note: &Note) -> CmdResult<()> {
         })
         .unwrap_or((1920.0, 1080.0));
 
-    let w = if note.width > 0.0 { note.width } else { 280.0 };
-    let h = if note.height > 0.0 { note.height } else { 280.0 };
+    let w = if note.width > 0.0 { note.width } else { 380.0 };
+    let h = if note.height > 0.0 { note.height } else { 480.0 };
     let x = if note.x != 0.0 || note.y != 0.0 {
         note.x
     } else {
@@ -163,9 +163,9 @@ fn open_note_window(app: &AppHandle, note: &Note) -> CmdResult<()> {
         .inner_size(w, h)
         .position(x, y)
         .resizable(true)
-        .min_inner_size(200.0, 160.0)
+        .min_inner_size(320.0, 300.0)
         .title("FreeDnotes")
-        .focus();
+        .focused(true);
 
     if cfg!(target_os = "windows") {
         builder = builder.skip_taskbar(true);

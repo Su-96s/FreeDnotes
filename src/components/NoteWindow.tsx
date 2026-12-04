@@ -1,5 +1,5 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useEffect, useRef, useState } from "react";
 
 import NoteToolbar from "./NoteToolbar";
 import NoteSettings from "./NoteSettings";
@@ -39,16 +39,26 @@ export default function NoteWindow({ initial, settings }: Props) {
 
   // 置顶状态 → 同步到窗口
   useEffect(() => {
-    const win = getCurrentWindow();
-    win.setAlwaysOnTop(note.pinned).catch(() => {});
+    getCurrentWindow()
+      .setAlwaysOnTop(note.pinned)
+      .catch(() => {});
   }, [note.pinned]);
+
+  // Esc 关闭设置浮层
+  useEffect(() => {
+    if (!showSettings) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowSettings(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showSettings]);
 
   // 关闭窗口时：空便签直接删除且不归档
   useEffect(() => {
     const win = getCurrentWindow();
-    let handler = (_e: unknown) => {};
     const setup = async () => {
-      handler = await win.once("tauri://close-requested", async () => {
+      await win.once("tauri://close-requested", async () => {
         const isEmpty =
           !note.contentHtml ||
           note.contentHtml.replace(/<[^>]+>/g, "").trim() === "";
@@ -63,11 +73,6 @@ export default function NoteWindow({ initial, settings }: Props) {
       });
     };
     setup();
-    return () => {
-      if (typeof handler === "function") {
-        // tauri v2 unlisten
-      }
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note.id]);
 
@@ -84,70 +89,84 @@ export default function NoteWindow({ initial, settings }: Props) {
     }
   };
 
-  const handleClose = () => {
-    getCurrentWindow().close();
-  };
-
-  const noteStyle: React.CSSProperties = {
+  const noteStyle: CSSProperties = {
     background: hexWithAlpha(note.color, note.opacity),
     borderRadius: `${note.radius}px`,
     boxShadow: shadowFor(note.shadow),
   };
 
   return (
-    <div className="note-window" style={noteStyle}>
-      <header className="note-header" data-tauri-drag-region>
-        <div className="note-title-area" data-tauri-drag-region>
-          <span className="note-indicator" />
-        </div>
-        <div
-          className="note-header-actions"
-          onMouseDown={(e) => e.stopPropagation()}
+    <div className="window-shell">
+      <div className="note-window" style={noteStyle}>
+        <header className="note-header" data-tauri-drag-region>
+          <div className="note-drag" data-tauri-drag-region>
+            <span className="note-dot" />
+          </div>
+          <div
+            className="note-header-actions"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <button className="na-btn" title="新建便签" onClick={handleCreateNew}>
+              ＋
+            </button>
+            <button
+              className={`na-btn${note.pinned ? " active" : ""}`}
+              title={note.pinned ? "取消置顶" : "置顶"}
+              onClick={() => updateNote({ pinned: !note.pinned })}
+            >
+              📌
+            </button>
+            <button
+              className={`na-btn${showSettings ? " active" : ""}`}
+              title="外观设置"
+              onClick={() => setShowSettings((v) => !v)}
+            >
+              ⚙
+            </button>
+            <button
+              className="na-btn close"
+              title="关闭便签"
+              onClick={() => getCurrentWindow().close()}
+            >
+              ✕
+            </button>
+          </div>
+        </header>
+
+        {editor && <NoteToolbar editor={editor} />}
+
+        <main
+          className="note-body"
+          onMouseDown={() => editor?.chain().focus().run()}
         >
-          <button className="na-btn" title="新建便签" onClick={handleCreateNew}>
-            ＋
-          </button>
-          <button
-            className={`na-btn${note.pinned ? " active" : ""}`}
-            title={note.pinned ? "取消置顶" : "置顶"}
-            onClick={() => updateNote({ pinned: !note.pinned })}
-          >
-            📌
-          </button>
-          <button
-            className="na-btn"
-            title="外观设置"
-            onClick={() => setShowSettings((v) => !v)}
-          >
-            ⚙
-          </button>
-          <button className="na-btn close" title="关闭便签" onClick={handleClose}>
-            ✕
-          </button>
-        </div>
-      </header>
+          <TiptapEditor
+            contentHtml={note.contentHtml}
+            onChange={(html) => updateNote({ contentHtml: html })}
+            editorRef={setEditor}
+          />
+        </main>
 
-      {editor && <NoteToolbar editor={editor} />}
+        <footer className="note-footer">
+          <span className={`save-indicator${dirty ? " saving" : " saved"}`}>
+            {dirty ? "保存中…" : savedRef.current ? "已保存" : "保存中…"}
+          </span>
+        </footer>
 
-      <main className="note-body">
-        <TiptapEditor
-          contentHtml={note.contentHtml}
-          onChange={(html) => {
-            updateNote({ contentHtml: html });
-          }}
-          editorRef={setEditor}
-        />
-      </main>
-
-      {showSettings && (
-        <NoteSettings note={note} settings={settings} onChange={updateNote} />
-      )}
-
-      <footer className="note-footer">
-        <span className={`save-indicator${dirty ? " saving" : " saved"}`}>
-          {dirty ? "保存中…" : savedRef.current ? "已保存" : "保存中…"}
-        </span>
-      </footer>
+        {showSettings && (
+          <>
+            <div
+              className="settings-backdrop"
+              onClick={() => setShowSettings(false)}
+            />
+            <NoteSettings
+              note={note}
+              settings={settings}
+              onChange={updateNote}
+              onClose={() => setShowSettings(false)}
+            />
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -162,8 +181,8 @@ function hexWithAlpha(hex: string, alpha: number): string {
 }
 
 function shadowFor(strength: number): string {
-  const blur = Math.round(8 + 20 * strength);
-  const spread = Math.round(4 * strength);
+  const blur = Math.round(8 + 16 * strength);
+  const spread = Math.round(2 + 3 * strength);
   const op = 0.05 + 0.15 * strength;
   return `0 ${spread}px ${blur}px rgba(0,0,0,${op.toFixed(3)})`;
 }
