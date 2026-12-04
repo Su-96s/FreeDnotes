@@ -7,14 +7,19 @@ interface Props {
   onClose: () => void;
 }
 
-export default function NoteSettings({ note, settings, onChange, onClose }: Props) {
+export default function NoteSettings({
+  note,
+  settings,
+  onChange,
+  onClose,
+}: Props) {
   return (
     <div
       className="settings-popover"
       onMouseDown={(e) => e.stopPropagation()}
     >
       <div className="sp-header">
-        <span>外观设置</span>
+        <span>便签样式</span>
         <button className="sp-close" title="关闭" onClick={onClose}>
           ✕
         </button>
@@ -49,15 +54,6 @@ export default function NoteSettings({ note, settings, onChange, onClose }: Prop
 
       <section className="sp-section">
         <SliderRow
-          label="圆角"
-          min={0}
-          max={24}
-          step={1}
-          value={note.radius}
-          display={`${Math.round(note.radius)}px`}
-          onChange={(v) => onChange({ radius: v })}
-        />
-        <SliderRow
           label="阴影"
           min={0}
           max={1}
@@ -76,15 +72,6 @@ export default function NoteSettings({ note, settings, onChange, onClose }: Prop
           onChange={(v) => onChange({ opacity: v })}
         />
       </section>
-
-      <label className="sp-toggle">
-        <span>窗口置顶</span>
-        <input
-          type="checkbox"
-          checked={note.pinned}
-          onChange={(e) => onChange({ pinned: e.target.checked })}
-        />
-      </label>
     </div>
   );
 }

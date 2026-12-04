@@ -1,12 +1,15 @@
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
-import Underline from "@tiptap/extension-underline";
-import TextAlign from "@tiptap/extension-text-align";
 import Placeholder from "@tiptap/extension-placeholder";
-import Highlight from "@tiptap/extension-highlight";
+import { TextStyle } from "@tiptap/extension-text-style";
+import Color from "@tiptap/extension-color";
 import { useEffect } from "react";
+
+import { FontSize } from "../editor/fontSize";
+import BubbleToolbar from "./BubbleToolbar";
 
 interface Props {
   contentHtml: string;
@@ -14,13 +17,17 @@ interface Props {
   editorRef: (editor: Editor | null) => void;
 }
 
-export default function TiptapEditor({ contentHtml, onChange, editorRef }: Props) {
+export default function TiptapEditor({
+  contentHtml,
+  onChange,
+  editorRef,
+}: Props) {
   const editor = useEditor({
     extensions: [
       StarterKit,
-      Underline,
-      Highlight,
-      TextAlign.configure({ types: ["heading", "paragraph"] }),
+      TextStyle,
+      Color,
+      FontSize,
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: "写点什么…" }),
@@ -47,6 +54,20 @@ export default function TiptapEditor({ contentHtml, onChange, editorRef }: Props
   return (
     <div className="editor-wrap">
       <EditorContent editor={editor} className="editor-content" />
+
+      {editor && (
+        <BubbleMenu
+          editor={editor}
+          className="bubble-toolbar"
+          shouldShow={({ editor, state }) =>
+            editor.isFocused || !state.selection.empty
+          }
+          updateDelay={80}
+          options={{ placement: "top", offset: 8 }}
+        >
+          <BubbleToolbar editor={editor} />
+        </BubbleMenu>
+      )}
     </div>
   );
 }

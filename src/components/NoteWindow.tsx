@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import NoteToolbar from "./NoteToolbar";
 import NoteSettings from "./NoteSettings";
 import TiptapEditor from "./TiptapEditor";
 import { useDebouncedSave } from "../hooks/useDebouncedSave";
@@ -17,18 +16,18 @@ interface Props {
 export default function NoteWindow({ initial, settings }: Props) {
   const [note, setNote] = useState<Note>(initial);
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [showStyle, setShowStyle] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const savedRef = useRef(true);
+  const noteRef = useRef(note);
+  noteRef.current = note;
 
   // 防抖自动保存
   useDebouncedSave(
     note,
     async (n) => {
-      savedRef.current = false;
       try {
         await saveNote(n);
-        savedRef.current = true;
         setDirty(false);
       } catch (err) {
         console.error("保存失败:", err);
@@ -44,27 +43,44 @@ export default function NoteWindow({ initial, settings }: Props) {
       .catch(() => {});
   }, [note.pinned]);
 
-  // Esc 关闭设置浮层
+  // Esc 关闭菜单/样式浮层
   useEffect(() => {
-    if (!showSettings) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setShowSettings(false);
+      if (e.key === "Escape") {
+        setShowMore(false);
+        setShowStyle(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showSettings]);
+  }, []);
+
+  // Ctrl+S 立即保存
+  useEffect(() => {
+    const onKeyDown = async (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "s") return;
+      e.preventDefault();
+      try {
+        await saveNote(noteRef.current);
+        setDirty(false);
+      } catch (err) {
+        console.error("保存失败:", err);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // 关闭窗口时：空便签直接删除且不归档
   useEffect(() => {
     const win = getCurrentWindow();
     const setup = async () => {
       await win.once("tauri://close-requested", async () => {
-        const isEmpty =
-          !note.contentHtml ||
-          note.contentHtml.replace(/<[^>]+>/g, "").trim() === "";
+        const html = noteRef.current.contentHtml;
+        const isEmpty = !html || html.replace(/<[^>]+>/g, "").trim() === "";
         if (isEmpty) {
           try {
-            await deleteNote(note.id);
+            await deleteNote(noteRef.current.id);
           } catch (err) {
             console.warn("删除空便签失败:", err);
           }
@@ -73,8 +89,7 @@ export default function NoteWindow({ initial, settings }: Props) {
       });
     };
     setup();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note.id]);
+  }, []);
 
   const updateNote = (patch: Partial<Note>) => {
     setNote((prev) => ({ ...prev, ...patch }));
@@ -98,17 +113,20 @@ export default function NoteWindow({ initial, settings }: Props) {
   return (
     <div className="window-shell">
       <div className="note-window" style={noteStyle}>
-        <header className="note-header" data-tauri-drag-region>
-          <div className="note-drag" data-tauri-drag-region>
-            <span className="note-dot" />
-          </div>
+        <header className="note-header">
+          <button
+            className="new-note"
+            title="新增便签"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={handleCreateNew}
+          >
+            ＋ 新增便签
+          </button>
+          <div className="note-drag" data-tauri-drag-region />
           <div
             className="note-header-actions"
             onMouseDown={(e) => e.stopPropagation()}
           >
-            <button className="na-btn" title="新建便签" onClick={handleCreateNew}>
-              ＋
-            </button>
             <button
               className={`na-btn${note.pinned ? " active" : ""}`}
               title={note.pinned ? "取消置顶" : "置顶"}
@@ -117,11 +135,14 @@ export default function NoteWindow({ initial, settings }: Props) {
               📌
             </button>
             <button
-              className={`na-btn${showSettings ? " active" : ""}`}
-              title="外观设置"
-              onClick={() => setShowSettings((v) => !v)}
+              className={`na-btn more${showMore ? " active" : ""}`}
+              title="更多"
+              onClick={() => {
+                setShowMore((v) => !v);
+                setShowStyle(false);
+              }}
             >
-              ⚙
+              ⋯
             </button>
             <button
               className="na-btn close"
@@ -132,8 +153,6 @@ export default function NoteWindow({ initial, settings }: Props) {
             </button>
           </div>
         </header>
-
-        {editor && <NoteToolbar editor={editor} />}
 
         <main
           className="note-body"
@@ -147,22 +166,71 @@ export default function NoteWindow({ initial, settings }: Props) {
         </main>
 
         <footer className="note-footer">
-          <span className={`save-indicator${dirty ? " saving" : " saved"}`}>
-            {dirty ? "保存中…" : savedRef.current ? "已保存" : "保存中…"}
+          <span
+            className={`save-indicator${dirty ? " saving" : " saved"}`}
+            title="Ctrl+S 立即保存"
+          >
+            {dirty ? "保存中…" : "已保存"}
           </span>
+          <div className="footer-actions">
+            <button
+              className="foot-btn"
+              title="撤销"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => editor?.chain().focus().undo().run()}
+            >
+              ↶
+            </button>
+            <button
+              className="foot-btn"
+              title="重做"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => editor?.chain().focus().redo().run()}
+            >
+              ↷
+            </button>
+          </div>
         </footer>
 
-        {showSettings && (
+        {showMore && (
           <>
             <div
-              className="settings-backdrop"
-              onClick={() => setShowSettings(false)}
+              className="menu-backdrop"
+              onClick={() => setShowMore(false)}
+            />
+            <div className="more-menu">
+              <button
+                className="menu-item"
+                onClick={() => {
+                  setShowMore(false);
+                  setShowStyle(true);
+                }}
+              >
+                定义便签样式
+              </button>
+              <button
+                className="menu-item"
+                disabled
+                title="历史数据库将在 M4 里程碑开放"
+              >
+                打开历史数据库
+                <span className="menu-badge">开发中</span>
+              </button>
+            </div>
+          </>
+        )}
+
+        {showStyle && (
+          <>
+            <div
+              className="menu-backdrop"
+              onClick={() => setShowStyle(false)}
             />
             <NoteSettings
               note={note}
               settings={settings}
               onChange={updateNote}
-              onClose={() => setShowSettings(false)}
+              onClose={() => setShowStyle(false)}
             />
           </>
         )}

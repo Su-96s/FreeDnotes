@@ -32,7 +32,7 @@ button {
 /* ====== 外层：给阴影留出空间 ====== */
 .window-shell {
   height: 100%;
-  padding: 10px;
+  padding: 14px;
 }
 
 /* ====== 便签卡片 ====== */
@@ -41,47 +41,52 @@ button {
   position: relative;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
   user-select: none;
 }
 
-/* ====== 标题栏 ====== */
+/* ====== 顶部栏 ====== */
 .note-header {
-  height: 40px;
+  height: 46px;
   display: flex;
   align-items: center;
-  padding: 0 8px 0 12px;
+  gap: 10px;
+  padding: 0 12px 0 14px;
   flex-shrink: 0;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.new-note {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  white-space: nowrap;
+  opacity: 0.65;
+  transition: background 0.15s, opacity 0.15s;
+}
+.new-note:hover {
+  background: rgba(0, 0, 0, 0.07);
+  opacity: 1;
 }
 
 .note-drag {
   flex: 1;
   height: 100%;
-  display: flex;
-  align-items: center;
   cursor: grab;
 }
 .note-drag:active {
   cursor: grabbing;
 }
 
-.note-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: rgba(43, 43, 43, 0.3);
-}
-
 .note-header-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .na-btn {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -99,61 +104,12 @@ button {
   opacity: 1;
   background: rgba(0, 0, 0, 0.1);
 }
+.na-btn.more {
+  font-size: 20px;
+}
 .na-btn.close:hover {
   background: rgba(200, 40, 40, 0.15);
   color: #b32020;
-}
-
-/* ====== 工具栏 ====== */
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-  flex-shrink: 0;
-  user-select: none;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.toolbar::-webkit-scrollbar {
-  display: none;
-}
-
-.tb-group {
-  display: flex;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.tb-sep {
-  width: 1px;
-  height: 18px;
-  background: rgba(0, 0, 0, 0.12);
-  margin: 0 4px;
-  flex-shrink: 0;
-}
-
-.tb-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1;
-  opacity: 0.68;
-  transition: background 0.15s, opacity 0.15s;
-}
-.tb-btn:hover {
-  background: rgba(0, 0, 0, 0.08);
-  opacity: 1;
-}
-.tb-btn.active {
-  background: rgba(0, 0, 0, 0.14);
-  opacity: 1;
 }
 
 /* ====== 编辑区 ====== */
@@ -161,23 +117,23 @@ button {
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: 10px 12px 6px;
+  padding: 2px 14px 6px;
 }
 
 .editor-wrap {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.52);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 10px;
-  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+  padding: 16px 18px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  border-radius: 12px;
+  transition: background 0.15s, border-color 0.15s;
 }
 .editor-wrap:focus-within {
-  background: rgba(255, 255, 255, 0.8);
-  border-color: rgba(0, 0, 0, 0.22);
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.68);
+  border-color: rgba(0, 0, 0, 0.18);
 }
 
 .editor-content {
@@ -193,12 +149,14 @@ button {
 
 .editor-content .ProseMirror {
   width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
   height: 100%;
   overflow-y: auto;
   outline: none;
   user-select: text;
   font-size: 14px;
-  line-height: 1.7;
+  line-height: 1.75;
   padding-right: 2px;
 }
 .editor-content .ProseMirror::-webkit-scrollbar {
@@ -240,7 +198,7 @@ button {
   content: attr(data-placeholder);
   float: left;
   height: 0;
-  color: rgba(0, 0, 0, 0.32);
+  color: rgba(0, 0, 0, 0.3);
   pointer-events: none;
 }
 
@@ -267,25 +225,146 @@ button {
   opacity: 0.45;
 }
 
-/* ====== 设置浮层 ====== */
-.settings-backdrop {
+/* ====== 输入时出现的悬浮格式条 ====== */
+.bubble-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 9px;
+  background: rgba(28, 28, 30, 0.94);
+  color: #f2f2f2;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(12px);
+  z-index: 60;
+}
+
+.bb-btn {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+.bb-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.bb-btn.active {
+  background: rgba(255, 255, 255, 0.18);
+}
+.bb-step {
+  font-size: 11px;
+}
+.bb-size {
+  min-width: 22px;
+  text-align: center;
+  font-size: 11px;
+  opacity: 0.82;
+  font-variant-numeric: tabular-nums;
+}
+.bb-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+}
+.bb-color {
+  position: relative;
+  width: 28px;
+  height: 26px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.bb-color:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.bb-color-a {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  padding-bottom: 1px;
+  border-bottom: 3px solid #fff;
+}
+.bb-color input[type="color"] {
   position: absolute;
   inset: 0;
-  z-index: 30;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* ====== 下拉菜单 / 样式浮层 ====== */
+.menu-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+}
+
+.more-menu {
+  position: absolute;
+  top: 50px;
+  right: 12px;
+  z-index: 41;
+  min-width: 190px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(28, 28, 30, 0.95);
+  color: #f0f0f0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(14px);
+}
+
+.menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  text-align: left;
+  color: inherit;
+  transition: background 0.15s;
+}
+.menu-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+.menu-item:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.menu-badge {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .settings-popover {
   position: absolute;
-  top: 46px;
-  right: 10px;
-  z-index: 31;
+  top: 50px;
+  right: 12px;
+  z-index: 41;
   width: 300px;
-  max-width: calc(100% - 20px);
+  max-width: calc(100% - 24px);
   padding: 12px 14px 10px;
-  background: rgba(255, 255, 255, 0.98);
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: rgba(28, 28, 30, 0.95);
+  color: #f0f0f0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(14px);
   user-select: none;
 }
 
@@ -302,25 +381,26 @@ button {
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  opacity: 0.55;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  color: inherit;
+  opacity: 0.6;
 }
 .sp-close:hover {
   opacity: 1;
-  background: rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .sp-section {
   padding: 10px 0;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .sp-label {
   margin-bottom: 8px;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.55);
 }
 
 .sp-colors {
@@ -334,14 +414,14 @@ button {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   transition: transform 0.12s;
 }
 .sp-swatch:hover {
   transform: scale(1.12);
 }
 .sp-swatch.active {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 2px #1c1c1e, 0 0 0 4px rgba(255, 255, 255, 0.85);
 }
 
 .sp-custom {
@@ -349,12 +429,12 @@ button {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 1px dashed rgba(0, 0, 0, 0.35);
+  border: 1px dashed rgba(255, 255, 255, 0.4);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
-  color: rgba(0, 0, 0, 0.5);
+  color: rgba(255, 255, 255, 0.65);
   overflow: hidden;
   cursor: pointer;
 }
@@ -375,48 +455,51 @@ button {
   cursor: default;
 }
 .sp-slider > span:first-child {
-  color: rgba(0, 0, 0, 0.6);
+  color: rgba(255, 255, 255, 0.6);
 }
 .sp-slider input[type="range"] {
   width: 100%;
-  accent-color: #2b2b2b;
+  accent-color: #ffffff;
 }
 .sp-val {
   text-align: right;
   font-variant-numeric: tabular-nums;
-  color: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.55);
 }
 
-.sp-toggle {
+/* ====== 底部状态栏 ====== */
+.note-footer {
+  height: 32px;
+  padding: 0 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 10px;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
-  font-size: 12px;
-  color: rgba(0, 0, 0, 0.6);
-  cursor: pointer;
-}
-.sp-toggle input {
-  width: 15px;
-  height: 15px;
-  accent-color: #2b2b2b;
-  cursor: pointer;
-}
-
-/* ====== 底部状态 ====== */
-.note-footer {
-  height: 24px;
-  padding: 0 12px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
   flex-shrink: 0;
   font-size: 11px;
   color: rgba(0, 0, 0, 0.38);
 }
 .save-indicator.saving {
   color: rgba(180, 105, 15, 0.95);
+}
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.foot-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  opacity: 0.55;
+  transition: background 0.15s, opacity 0.15s;
+}
+.foot-btn:hover {
+  background: rgba(0, 0, 0, 0.07);
+  opacity: 1;
 }
 
 /* ====== 启动错误 ====== */
