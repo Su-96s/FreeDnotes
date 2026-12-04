@@ -21,6 +21,9 @@
     "core:window:allow-primary-monitor",
     "core:window:allow-current-monitor",
     "core:window:allow-start-dragging",
-    "core:window:allow-start-resize-dragging"
+    "core:window:allow-start-resize-dragging",
+    "autostart:allow-enable",
+    "autostart:allow-disable",
+    "autostart:allow-is-enabled"
   ]
 }

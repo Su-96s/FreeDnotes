@@ -569,6 +569,35 @@ button {
   color: rgba(255, 255, 255, 0.55);
 }
 
+.sp-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+}
+.sp-toggle input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #ffffff;
+  cursor: pointer;
+}
+.sp-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.4);
+}
+.sp-error {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #ff8a8a;
+}
+
 /* ====== 底部状态栏 ====== */
 .note-footer {
   height: 28px;

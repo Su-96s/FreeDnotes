@@ -98,13 +98,13 @@ pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> CmdResul
 }
 
 /// 创建便签并打开一个对应的独立窗口（固定在主屏幕居中）。
+/// 必须使用 async：同步命令运行在事件循环线程上，builder.build() 会等待主线程，造成死锁。
 #[tauri::command]
-pub fn create_note_window(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    color: Option<String>,
-) -> CmdResult<Note> {
-    let note = create_note_inner(&state, color)?;
+pub async fn create_note_window(app: AppHandle, color: Option<String>) -> CmdResult<Note> {
+    let note = {
+        let state = app.state::<AppState>();
+        create_note_inner(&state, color)?
+    };
     open_note_window(&app, &note)?;
     Ok(note)
 }
@@ -143,16 +143,21 @@ fn open_note_window(app: &AppHandle, note: &Note) -> CmdResult<()> {
 
     let w = if note.width > 0.0 { note.width } else { 820.0 };
     let h = if note.height > 0.0 { note.height } else { 1250.0 };
+    // 新窗口依次错开，避免和已有窗口完全叠在同一位置
+    let cascade = app.webview_windows().len() as f64 * 28.0;
+
     let x = if note.x != 0.0 || note.y != 0.0 {
         note.x
     } else {
-        (screen_w - w) / 2.0
+        (screen_w - w) / 2.0 + cascade
     };
     let y = if note.x != 0.0 || note.y != 0.0 {
         note.y
     } else {
-        (screen_h - h) / 2.0
+        (screen_h - h) / 2.0 + cascade
     };
+    let x = x.min((screen_w - w).max(0.0)).max(0.0);
+    let y = y.min((screen_h - h).max(0.0)).max(0.0);
 
     let url = WebviewUrl::App(format!("/index.html?noteId={}", note.id).into());
 

@@ -8,6 +8,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 
+import AppSettings from "./AppSettings";
 import NoteSettings from "./NoteSettings";
 import TiptapEditor from "./TiptapEditor";
 import { useDebouncedSave } from "../hooks/useDebouncedSave";
@@ -46,6 +47,8 @@ export default function NoteWindow({ initial, settings }: Props) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [showMore, setShowMore] = useState(false);
   const [showStyle, setShowStyle] = useState(false);
+  const [showAppSettings, setShowAppSettings] = useState(false);
+  const [appSettings, setAppSettings] = useState<Settings>(settings);
   const [dirty, setDirty] = useState(false);
   const [active, setActive] = useState(true);
   const noteRef = useRef(note);
@@ -58,6 +61,7 @@ export default function NoteWindow({ initial, settings }: Props) {
   const handleWindowBlur = useCallback(() => {
     setActive(false);
     setShowMore(false);
+    setShowAppSettings(false);
     editorRef.current?.commands.blur();
     if (Date.now() - lastColorPickRef.current > 4000) {
       setShowStyle(false);
@@ -112,6 +116,7 @@ export default function NoteWindow({ initial, settings }: Props) {
       if (e.key === "Escape") {
         setShowMore(false);
         setShowStyle(false);
+        setShowAppSettings(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -161,7 +166,7 @@ export default function NoteWindow({ initial, settings }: Props) {
 
   const handleCreateNew = async () => {
     try {
-      await createNoteWindow(settings.defaultColor);
+      await createNoteWindow(appSettings.defaultColor);
     } catch (err) {
       console.error("创建新便签失败:", err);
     }
@@ -239,6 +244,7 @@ export default function NoteWindow({ initial, settings }: Props) {
               onClick={() => {
                 setShowMore((v) => !v);
                 setShowStyle(false);
+                setShowAppSettings(false);
               }}
             >
               ⋯
@@ -301,10 +307,21 @@ export default function NoteWindow({ initial, settings }: Props) {
                 className="menu-item"
                 onClick={() => {
                   setShowMore(false);
+                  setShowAppSettings(false);
                   setShowStyle(true);
                 }}
               >
                 定义便签样式
+              </button>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  setShowMore(false);
+                  setShowStyle(false);
+                  setShowAppSettings(true);
+                }}
+              >
+                设置
               </button>
               <button
                 className="menu-item"
@@ -326,12 +343,26 @@ export default function NoteWindow({ initial, settings }: Props) {
             />
             <NoteSettings
               note={note}
-              settings={settings}
+              settings={appSettings}
               onChange={updateNote}
               onClose={() => setShowStyle(false)}
               onColorPickerOpened={() => {
                 lastColorPickRef.current = Date.now();
               }}
+            />
+          </>
+        )}
+
+        {showAppSettings && (
+          <>
+            <div
+              className="menu-backdrop"
+              onClick={() => setShowAppSettings(false)}
+            />
+            <AppSettings
+              settings={appSettings}
+              onSettingsChange={setAppSettings}
+              onClose={() => setShowAppSettings(false)}
             />
           </>
         )}
