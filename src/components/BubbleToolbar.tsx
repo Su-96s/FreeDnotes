@@ -1,10 +1,16 @@
 import { useEditorState, type Editor } from "@tiptap/react";
 
+import { translate } from "../i18n";
+import type { Language } from "../lib/types";
+
 interface Props {
   editor: Editor;
+  language: Language;
 }
 
-export default function BubbleToolbar({ editor }: Props) {
+export default function BubbleToolbar({ editor, language }: Props) {
+  const tr = (key: Parameters<typeof translate>[1]) =>
+    translate(language, key);
   const state = useEditorState({
     editor,
     selector: ({ editor }) => ({
@@ -35,7 +41,7 @@ export default function BubbleToolbar({ editor }: Props) {
       <button
         type="button"
         className="bb-btn bb-step"
-        title="减小字号"
+        title={tr("smaller")}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => applySize(-2)}
       >
@@ -45,7 +51,7 @@ export default function BubbleToolbar({ editor }: Props) {
       <button
         type="button"
         className="bb-btn bb-step"
-        title="增大字号"
+        title={tr("larger")}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => applySize(2)}
       >
@@ -57,7 +63,7 @@ export default function BubbleToolbar({ editor }: Props) {
       <button
         type="button"
         className={`bb-btn${state.bold ? " active" : ""}`}
-        title="加粗"
+        title={tr("bold")}
         aria-pressed={state.bold}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => editor.chain().focus().toggleBold().run()}
@@ -67,7 +73,7 @@ export default function BubbleToolbar({ editor }: Props) {
 
       <span className="bb-sep" />
 
-      <label className="bb-color" title="字体颜色">
+      <label className="bb-color" title={tr("fontColor")}>
         <span className="bb-color-a" style={{ borderBottomColor: safeColor }}>
           A
         </span>
@@ -85,7 +91,7 @@ export default function BubbleToolbar({ editor }: Props) {
       <button
         type="button"
         className={`bb-btn${state.taskList ? " active" : ""}`}
-        title="待办事项"
+        title={tr("todo")}
         aria-pressed={state.taskList}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => editor.chain().focus().toggleTaskList().run()}

@@ -579,6 +579,25 @@ button {
   color: rgba(255, 255, 255, 0.75);
   cursor: pointer;
 }
+.sp-select-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.75);
+}
+.sp-select-row select {
+  background: #2b2b2b;
+  color: #f0f0f0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
 .sp-toggle input[type="checkbox"] {
   width: 15px;
   height: 15px;

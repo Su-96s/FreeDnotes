@@ -14,8 +14,8 @@
       {
         "label": "main",
         "title": "FreeDnotes",
-        "width": 820,
-        "height": 1250,
+        "width": 520,
+        "height": 640,
         "center": true,
         "resizable": true,
         "minWidth": 360,

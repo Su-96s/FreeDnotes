@@ -11,6 +11,7 @@ import {
 import AppSettings from "./AppSettings";
 import NoteSettings from "./NoteSettings";
 import TiptapEditor from "./TiptapEditor";
+import { translate, type I18nKey } from "../i18n";
 import { useDebouncedSave } from "../hooks/useDebouncedSave";
 import { createNoteWindow, deleteNote, saveNote } from "../lib/api";
 import type { Editor } from "@tiptap/react";
@@ -178,6 +179,8 @@ export default function NoteWindow({ initial, settings }: Props) {
     boxShadow: shadowFor(note.shadow),
   };
 
+  const tr = (key: I18nKey) => translate(appSettings.language, key);
+
   const handleHeaderMouseDown = (e: ReactMouseEvent<HTMLElement>) => {
     if ((e.target as HTMLElement).closest("button")) return;
     e.preventDefault();
@@ -213,11 +216,11 @@ export default function NoteWindow({ initial, settings }: Props) {
         <header className="note-header" onMouseDown={handleHeaderMouseDown}>
           <button
             className="new-note"
-            title="新增便签"
+            title={tr("newNote")}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={handleCreateNew}
           >
-            ＋ 新增便签
+            ＋ {tr("newNote")}
           </button>
           <div
             className="note-header-actions"
@@ -225,7 +228,7 @@ export default function NoteWindow({ initial, settings }: Props) {
           >
             <button
               className={`na-btn pin${note.pinned ? " active" : ""}`}
-              title={note.pinned ? "取消置顶" : "置顶"}
+              title={note.pinned ? tr("unpin") : tr("pin")}
               onClick={() => updateNote({ pinned: !note.pinned })}
             >
               <svg
@@ -240,7 +243,7 @@ export default function NoteWindow({ initial, settings }: Props) {
             </button>
             <button
               className={`na-btn more${showMore ? " active" : ""}`}
-              title="更多"
+              title={tr("more")}
               onClick={() => {
                 setShowMore((v) => !v);
                 setShowStyle(false);
@@ -251,7 +254,7 @@ export default function NoteWindow({ initial, settings }: Props) {
             </button>
             <button
               className="na-btn close"
-              title="关闭便签"
+              title={tr("closeNote")}
               onClick={() => getCurrentWindow().close()}
             >
               ✕
@@ -265,6 +268,7 @@ export default function NoteWindow({ initial, settings }: Props) {
         >
           <TiptapEditor
             contentHtml={note.contentHtml}
+            language={appSettings.language}
             onChange={(html) => updateNote({ contentHtml: html })}
             editorRef={setEditor}
           />
@@ -274,7 +278,7 @@ export default function NoteWindow({ initial, settings }: Props) {
           <div className="footer-actions">
             <button
               className="foot-btn"
-              title="撤销"
+              title={tr("undo")}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => editor?.chain().focus().undo().run()}
             >
@@ -282,7 +286,7 @@ export default function NoteWindow({ initial, settings }: Props) {
             </button>
             <button
               className="foot-btn"
-              title="重做"
+              title={tr("redo")}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => editor?.chain().focus().redo().run()}
             >
@@ -290,8 +294,8 @@ export default function NoteWindow({ initial, settings }: Props) {
             </button>
           </div>
           {dirty && (
-            <span className="save-indicator saving" title="Ctrl+S 立即保存">
-              保存中…
+            <span className="save-indicator saving" title={tr("saveNow")}>
+              {tr("saving")}
             </span>
           )}
         </footer>
@@ -311,7 +315,7 @@ export default function NoteWindow({ initial, settings }: Props) {
                   setShowStyle(true);
                 }}
               >
-                定义便签样式
+                {tr("style")}
               </button>
               <button
                 className="menu-item"
@@ -321,15 +325,15 @@ export default function NoteWindow({ initial, settings }: Props) {
                   setShowAppSettings(true);
                 }}
               >
-                设置
+                {tr("settings")}
               </button>
               <button
                 className="menu-item"
                 disabled
                 title="历史数据库将在 M4 里程碑开放"
               >
-                打开历史数据库
-                <span className="menu-badge">开发中</span>
+                {tr("history")}
+                <span className="menu-badge">{tr("wip")}</span>
               </button>
             </div>
           </>
@@ -344,6 +348,7 @@ export default function NoteWindow({ initial, settings }: Props) {
             <NoteSettings
               note={note}
               settings={appSettings}
+              language={appSettings.language}
               onChange={updateNote}
               onClose={() => setShowStyle(false)}
               onColorPickerOpened={() => {

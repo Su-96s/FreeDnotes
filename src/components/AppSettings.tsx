@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 
+import { translate, type I18nKey } from "../i18n";
 import { saveSettings } from "../lib/api";
-import type { Settings } from "../lib/types";
+import type { Language, Settings } from "../lib/types";
 
 interface Props {
   settings: Settings;
@@ -19,6 +20,7 @@ export default function AppSettings({
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const tr = (key: I18nKey) => translate(settings.language, key);
 
   useEffect(() => {
     isEnabled()
@@ -29,8 +31,7 @@ export default function AppSettings({
       .finally(() => setReady(true));
   }, []);
 
-  const toggleAutoLaunch = async () => {
-    if (!ready || busy) return;
+  const toggleAutoLaunch = async () => {    if (!ready || busy) return;
     const next = !autoLaunch;
     setBusy(true);
     setError(null);
@@ -52,20 +53,47 @@ export default function AppSettings({
     }
   };
 
+  const changeLanguage = async (language: Language) => {
+    if (language === settings.language || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const nextSettings = { ...settings, language };
+      await saveSettings(nextSettings);
+      onSettingsChange(nextSettings);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div
       className="settings-popover"
       onMouseDown={(e) => e.stopPropagation()}
     >
       <div className="sp-header">
-        <span>设置</span>
-        <button className="sp-close" title="关闭" onClick={onClose}>
+        <span>{tr("settings")}</span>
+        <button className="sp-close" title={tr("close")} onClick={onClose}>
           ✕
         </button>
       </div>
 
+      <label className="sp-select-row">
+        <span>{tr("language")}</span>
+        <select
+          value={settings.language}
+          disabled={busy}
+          onChange={(e) => changeLanguage(e.target.value as Language)}
+        >
+          <option value="zh-CN">简体中文</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+
       <label className="sp-toggle">
-        <span>开机时自动启动</span>
+        <span>{tr("autoLaunch")}</span>
         <input
           type="checkbox"
           checked={autoLaunch}
@@ -75,9 +103,7 @@ export default function AppSettings({
       </label>
 
       {error && <div className="sp-error">{error}</div>}
-      <div className="sp-hint">
-        开启后，登录 Windows 时会自动启动 FreeDnotes。
-      </div>
+      <div className="sp-hint">{tr("autoLaunchHint")}</div>
     </div>
   );
 }

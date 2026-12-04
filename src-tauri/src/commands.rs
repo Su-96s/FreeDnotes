@@ -141,8 +141,8 @@ fn open_note_window(app: &AppHandle, note: &Note) -> CmdResult<()> {
         })
         .unwrap_or((1920.0, 1080.0));
 
-    let w = if note.width > 0.0 { note.width } else { 820.0 };
-    let h = if note.height > 0.0 { note.height } else { 1250.0 };
+    let w = if note.width > 0.0 { note.width } else { 520.0 };
+    let h = if note.height > 0.0 { note.height } else { 640.0 };
     // 新窗口依次错开，避免和已有窗口完全叠在同一位置
     let cascade = app.webview_windows().len() as f64 * 28.0;
 
