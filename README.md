@@ -10,6 +10,8 @@
 
 早期开发中，当前为项目骨架（v0.1.0），功能设计进行中。
 
+设计方案见 [docs/design.md](docs/design.md)。
+
 ## 技术栈
 
 - [Tauri 2](https://tauri.app/)（Rust 后端，复用系统 WebView2）
