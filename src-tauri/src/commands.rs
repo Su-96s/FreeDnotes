@@ -163,6 +163,8 @@ pub(crate) fn show_all_notes(app: &AppHandle) -> CmdResult<()> {
         return create_note_and_open(app).map(|_| ());
     }
 
+    let mut shown = false;
+
     for note in notes {
         if main_id.as_deref() == Some(note.id.as_str()) {
             if let Some(window) = app.get_webview_window("main") {
@@ -171,6 +173,12 @@ pub(crate) fn show_all_notes(app: &AppHandle) -> CmdResult<()> {
             } else {
                 let _ = open_note_window(app, &note);
             }
+            shown = true;
+            continue;
+        }
+
+        // 空白便签不批量弹出，避免一次打开一堆空窗口
+        if is_blank_html(&note.content_html) {
             continue;
         }
 
@@ -181,8 +189,27 @@ pub(crate) fn show_all_notes(app: &AppHandle) -> CmdResult<()> {
         } else {
             let _ = open_note_window(app, &note);
         }
+        shown = true;
+    }
+
+    if !shown {
+        return create_note_and_open(app).map(|_| ());
     }
     Ok(())
+}
+
+fn is_blank_html(html: &str) -> bool {
+    let mut text = String::new();
+    let mut in_tag = false;
+    for ch in html.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => text.push(ch),
+            _ => {}
+        }
+    }
+    text.trim().is_empty()
 }
 
 pub(crate) fn hide_all_notes(app: &AppHandle) {
