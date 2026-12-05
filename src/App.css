@@ -901,6 +901,98 @@ button {
   background: #f6e6e6;
   color: #a35a5a;
 }
+.history-chevron {
+  margin-top: 4px;
+  display: inline-flex;
+  flex-shrink: 0;
+  color: #b3ada1;
+  transition: transform 0.15s, color 0.15s;
+}
+.history-chevron.open {
+  transform: rotate(90deg);
+  color: #6b675e;
+}
+.history-item:hover .history-chevron {
+  color: #6b675e;
+}
+
+/* 展开后的完整内容（复用便签的排版规则） */
+.history-content {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed #ece9e2;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #3a362f;
+  word-break: break-word;
+  user-select: text;
+  cursor: auto;
+}
+.history-content > * + * {
+  margin-top: 0.45em;
+}
+.history-content h1 {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.history-content h2 {
+  font-size: 16px;
+  line-height: 1.45;
+}
+.history-content h3 {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.history-content ul,
+.history-content ol {
+  padding-left: 1.4em;
+}
+.history-content blockquote {
+  border-left: 3px solid #ddd9d1;
+  padding-left: 10px;
+  color: #6b675e;
+}
+.history-content ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+.history-content ul[data-type="taskList"] li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.history-content ul[data-type="taskList"] li > label {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+.history-content
+  ul[data-type="taskList"]
+  li
+  > label
+  > input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  position: relative;
+  top: 2px;
+  pointer-events: none;
+}
+.history-content ul[data-type="taskList"] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.history-content ul[data-type="taskList"] li > div > p {
+  margin: 0;
+}
+.history-content
+  ul[data-type="taskList"]
+  li[data-checked="true"]
+  > div
+  > p {
+  text-decoration: line-through;
+  opacity: 0.45;
+}
 .history-empty {
   height: 100%;
   display: flex;

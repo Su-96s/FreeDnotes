@@ -135,6 +135,37 @@ impl Archive {
         .map_err(|e| format!("读取历史记录失败: {e}"))
     }
 
+    /// 补录历史库中不存在的活跃便签（只补缺失项，不覆盖已有快照）。
+    /// 用于首次启用历史库时把旧版本留下的便签同步进来。
+    pub fn backfill(&self, notes: &[Note]) -> Result<(), String> {
+        let mut conn = self.lock()?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("开始补录事务失败: {e}"))?;
+
+        for note in notes {
+            let plain_text = html_to_text(&note.content_html);
+            if plain_text.trim().is_empty() {
+                continue;
+            }
+            tx.execute(
+                "INSERT OR IGNORE INTO archived_notes
+                    (note_id, content_html, plain_text, color, saved_at, deleted_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, NULL)",
+                params![
+                    note.id,
+                    note.content_html,
+                    plain_text,
+                    note.color,
+                    note.updated_at
+                ],
+            )
+            .map_err(|e| format!("补录历史记录失败: {e}"))?;
+        }
+
+        tx.commit().map_err(|e| format!("提交补录事务失败: {e}"))
+    }
+
     /// 软删除：标记 deletedAt，记录仍可被找回。返回是否命中了未删除的记录。
     pub fn soft_delete(&self, note_id: &str) -> Result<bool, String> {
         let conn = self.lock()?;
@@ -294,6 +325,35 @@ mod tests {
         let list = archive.list(None, false).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].plain_text, "改后的内容");
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn backfill_only_adds_missing_notes() {
+        let (archive, dir) = temp_archive();
+        let existing = note_with("<p>已存在</p>");
+        archive.save_snapshot(&existing).unwrap();
+        let saved_at = archive.get(&existing.id).unwrap().unwrap().saved_at;
+
+        let fresh = note_with("<p>补录内容</p>");
+        let blank = note_with("<p> </p>");
+        archive
+            .backfill(&[existing.clone(), fresh.clone(), blank.clone()])
+            .unwrap();
+
+        let list = archive.list(None, true).unwrap();
+        assert_eq!(list.len(), 2);
+        // 已有快照不被覆盖，空便签不补录
+        assert_eq!(
+            archive.get(&existing.id).unwrap().unwrap().saved_at,
+            saved_at
+        );
+        assert_eq!(
+            archive.get(&fresh.id).unwrap().unwrap().plain_text,
+            "补录内容"
+        );
+        assert!(archive.get(&blank.id).unwrap().is_none());
 
         let _ = std::fs::remove_dir_all(dir);
     }

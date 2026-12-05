@@ -264,7 +264,7 @@ export default function NoteWindow({ initial, settings }: Props) {
   const handleSaveToHistory = async () => {
     setShowMore(false);
     try {
-      await saveNoteToArchive(noteRef.current.id);
+      await saveNoteToArchive(noteRef.current);
       showNotice(tr("savedToHistory"));
     } catch (err) {
       console.error("保存到历史失败:", err);

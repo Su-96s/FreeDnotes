@@ -81,7 +81,21 @@ pub fn create_note(state: State<'_, AppState>, color: Option<String>) -> CmdResu
 }
 
 #[tauri::command]
-pub fn save_note(state: State<'_, AppState>, mut note: Note) -> CmdResult<Note> {
+pub fn save_note(app: AppHandle, state: State<'_, AppState>, note: Note) -> CmdResult<Note> {
+    let (note, archived) = save_note_inner(state.inner(), note, false)?;
+    if archived.is_some() {
+        let _ = app.emit("archive-changed", ());
+    }
+    Ok(note)
+}
+
+/// 写入活跃数据；正文或颜色变化时同步刷新历史快照。
+/// 只移动/缩放窗口不会触发归档，避免历史排序被位置变化打乱。
+fn save_note_inner(
+    state: &AppState,
+    mut note: Note,
+    force_archive: bool,
+) -> CmdResult<(Note, Option<ArchiveRecord>)> {
     let _guard = state.guard()?;
     let mut notes = state.store.load_notes()?;
 
@@ -90,10 +104,19 @@ pub fn save_note(state: State<'_, AppState>, mut note: Note) -> CmdResult<Note> 
         .find(|item| item.id == note.id)
         .ok_or_else(|| format!("便签不存在: {}", note.id))?;
 
+    let content_changed =
+        existing.content_html != note.content_html || existing.color != note.color;
+
     note.updated_at = now_iso();
     *existing = note.clone();
     state.store.save_notes(&notes)?;
-    Ok(note)
+
+    let archived = if force_archive || content_changed {
+        state.archive.save_snapshot(&note).ok()
+    } else {
+        None
+    };
+    Ok((note, archived))
 }
 
 #[tauri::command]
@@ -162,18 +185,11 @@ pub async fn create_note_window(app: AppHandle, color: Option<String>) -> CmdRes
 pub fn save_note_to_archive(
     app: AppHandle,
     state: State<'_, AppState>,
-    id: String,
+    note: Note,
 ) -> CmdResult<ArchiveRecord> {
-    let record = {
-        let _guard = state.guard()?;
-        let note = state
-            .store
-            .load_notes()?
-            .into_iter()
-            .find(|note| note.id == id)
-            .ok_or_else(|| format!("便签不存在: {id}"))?;
-        state.archive.save_snapshot(&note)?
-    };
+    // 先用前端传来的最新内容落盘并强制归档，避免读到尚未自动保存的旧快照。
+    let (_, record) = save_note_inner(state.inner(), note, true)?;
+    let record = record.ok_or_else(|| "空便签不能保存到历史".to_string())?;
     let _ = app.emit("archive-changed", ());
     Ok(record)
 }
@@ -443,6 +459,54 @@ mod tests {
     fn temp_state() -> AppState {
         let dir = std::env::temp_dir().join(format!("freednotes-state-{}", uuid::Uuid::new_v4()));
         AppState::new(dir).unwrap()
+    }
+
+    #[test]
+    fn save_note_archives_content_changes() {
+        let state = temp_state();
+        let mut note = Note::new("#FFF3B0".to_string());
+        state.store.save_notes(&[note.clone()]).unwrap();
+
+        note.content_html = "<p>自动归档的正文</p>".to_string();
+        let (saved, archived) = save_note_inner(&state, note.clone(), false).unwrap();
+        assert_eq!(saved.content_html, "<p>自动归档的正文</p>");
+        assert!(archived.is_some());
+
+        let record = state.archive.get(&note.id).unwrap().unwrap();
+        assert!(record.plain_text.contains("自动归档的正文"));
+        assert!(record.deleted_at.is_none());
+    }
+
+    #[test]
+    fn save_note_geometry_does_not_refresh_archive() {
+        let state = temp_state();
+        let mut note = Note::new("#FFF3B0".to_string());
+        state.store.save_notes(&[note.clone()]).unwrap();
+
+        note.content_html = "<p>正文</p>".to_string();
+        let (_, archived) = save_note_inner(&state, note.clone(), false).unwrap();
+        assert!(archived.is_some());
+        let first_saved_at = state.archive.get(&note.id).unwrap().unwrap().saved_at;
+
+        // 只改变窗口位置/尺寸，不应刷新历史快照时间
+        note.x = 120.0;
+        note.y = 80.0;
+        note.width = 640.0;
+        let (_, archived) = save_note_inner(&state, note.clone(), false).unwrap();
+        assert!(archived.is_none());
+        let after = state.archive.get(&note.id).unwrap().unwrap();
+        assert_eq!(after.saved_at, first_saved_at);
+    }
+
+    #[test]
+    fn force_archive_on_empty_note_stays_out_of_history() {
+        let state = temp_state();
+        let note = Note::new("#FFF3B0".to_string());
+        state.store.save_notes(&[note.clone()]).unwrap();
+
+        let (_, archived) = save_note_inner(&state, note.clone(), true).unwrap();
+        assert!(archived.is_none());
+        assert!(state.archive.get(&note.id).unwrap().is_none());
     }
 
     #[test]

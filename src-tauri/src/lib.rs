@@ -27,7 +27,13 @@ pub fn run() {
         })
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
-            app.manage(commands::AppState::new(data_dir)?);
+            let state = commands::AppState::new(data_dir)?;
+
+            // 旧版本便签从未进过历史库，升级后补录一次，不覆盖已有快照。
+            if let Ok(notes) = state.store.load_notes() {
+                let _ = state.archive.backfill(&notes);
+            }
+            app.manage(state);
             tray::build_tray(app.handle())?;
 
             // 开机自启时隐藏到托盘

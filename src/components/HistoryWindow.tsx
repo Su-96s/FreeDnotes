@@ -18,6 +18,7 @@ export default function HistoryWindow() {
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [activeColor, setActiveColor] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -94,6 +95,25 @@ export default function HistoryWindow() {
       }
       return next;
     });
+  };
+
+  const toggleExpanded = (noteId: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(noteId)) {
+        next.delete(noteId);
+      } else {
+        next.add(noteId);
+      }
+      return next;
+    });
+  };
+
+  // 展开/收起整条记录；正在选择正文时不打断用户
+  const handleRowClick = (noteId: string) => {
+    const selection = window.getSelection();
+    if (selection && !selection.isCollapsed) return;
+    toggleExpanded(noteId);
   };
 
   const handleRestore = async (noteId: string) => {
@@ -235,59 +255,94 @@ export default function HistoryWindow() {
           </div>
         ) : (
           <ul className="history-list">
-            {visible.map((record) => (
-              <li
-                key={record.noteId}
-                className={`history-item${
-                  record.deletedAt ? " deleted" : ""
-                }${selected.has(record.noteId) ? " selected" : ""}`}
-                onClick={() => toggleSelected(record.noteId)}
-              >
-                <input
-                  className="history-item-check"
-                  type="checkbox"
-                  checked={selected.has(record.noteId)}
-                  onChange={() => toggleSelected(record.noteId)}
-                  onClick={(e) => e.stopPropagation()}
-                />
-                <span
-                  className="history-dot"
-                  style={{ background: record.color }}
-                />
-                <div className="history-main">
-                  <p className="history-preview">{record.plainText}</p>
-                  <div className="history-meta">
-                    <span>{formatTime(record.savedAt)}</span>
-                    {record.deletedAt && (
-                      <span className="history-deleted-tag">
-                        {tr("historyDeleted")}
-                      </span>
+            {visible.map((record) => {
+              const isExpanded = expanded.has(record.noteId);
+              return (
+                <li
+                  key={record.noteId}
+                  className={`history-item${
+                    record.deletedAt ? " deleted" : ""
+                  }${selected.has(record.noteId) ? " selected" : ""}${
+                    isExpanded ? " expanded" : ""
+                  }`}
+                  onClick={() => handleRowClick(record.noteId)}
+                >
+                  <input
+                    className="history-item-check"
+                    type="checkbox"
+                    checked={selected.has(record.noteId)}
+                    onChange={() => toggleSelected(record.noteId)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                  <span
+                    className="history-dot"
+                    style={{ background: record.color }}
+                  />
+                  <div className="history-main">
+                    {isExpanded ? (
+                      record.contentHtml ? (
+                        <div
+                          className="history-content"
+                          dangerouslySetInnerHTML={{
+                            __html: record.contentHtml,
+                          }}
+                        />
+                      ) : (
+                        <p className="history-content">
+                          {record.plainText}
+                        </p>
+                      )
+                    ) : (
+                      <p className="history-preview">{record.plainText}</p>
                     )}
+                    <div className="history-meta">
+                      <span>{formatTime(record.savedAt)}</span>
+                      {record.deletedAt && (
+                        <span className="history-deleted-tag">
+                          {tr("historyDeleted")}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="history-actions">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleRestore(record.noteId);
-                    }}
+                  <span
+                    className={`history-chevron${isExpanded ? " open" : ""}`}
+                    aria-hidden="true"
                   >
-                    {tr("historyRestore")}
-                  </button>
-                  {!record.deletedAt && (
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M6 4l4 4-4 4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                  <div className="history-actions">
                     <button
-                      className="danger"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleDelete(record.noteId);
+                        handleRestore(record.noteId);
                       }}
                     >
-                      {tr("historyDelete")}
+                      {tr("historyRestore")}
                     </button>
-                  )}
-                </div>
-              </li>
-            ))}
+                    {!record.deletedAt && (
+                      <button
+                        className="danger"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(record.noteId);
+                        }}
+                      >
+                        {tr("historyDelete")}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

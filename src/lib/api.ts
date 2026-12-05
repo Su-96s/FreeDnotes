@@ -24,8 +24,8 @@ export const saveSettings = (settings: Settings) =>
 export const setMainNote = (id: string) =>
   invoke<void>("set_main_note", { id });
 
-export const saveNoteToArchive = (id: string) =>
-  invoke<ArchiveRecord>("save_note_to_archive", { id });
+export const saveNoteToArchive = (note: Note) =>
+  invoke<ArchiveRecord>("save_note_to_archive", { note });
 
 export const listArchivedNotes = (query?: string | null, includeDeleted = false) =>
   invoke<ArchiveRecord[]>("list_archived_notes", { query, includeDeleted });
