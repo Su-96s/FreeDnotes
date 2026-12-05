@@ -32,13 +32,23 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["msi", "nsis"],
+    "publisher": "Su-96s",
+    "copyright": "Copyright © 2026 Su-96s",
+    "category": "Productivity",
+    "shortDescription": "轻量、纯本地的 Windows 桌面便签",
+    "longDescription": "FreeDnotes 是一款轻量、纯本地、常驻托盘的 Windows 桌面便签应用。支持富文本编辑、多窗口、历史数据库与中英文界面，数据只保存在你自己的电脑里。",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   }
 }
