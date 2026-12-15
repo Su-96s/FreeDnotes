@@ -1,6 +1,6 @@
 # FreeDnotes 设计文档
 
-> 状态：v0.5（M1–M6 已实现，v0.1.0 发布包已生成）
+> 状态：v1.0（M1–M6 已实现，v1.0.0 发布）
 > 最后更新：2026-12-05
 > 维护者：Su-96s
 
@@ -291,7 +291,7 @@ CREATE INDEX idx_archived_color ON archived_notes(color);
 | M3 多窗与托盘 | 多窗口管理、托盘菜单、开机自启、位置恢复 | 从托盘能管理全部便签并恢复位置 |
 | M4 历史库 | SQLite 建库与迁移、保存/软删除/恢复、FTS5 搜索、历史窗口、颜色筛选与批量操作 | 搜索命中正文，删除项可恢复 |
 | M5 国际化与设置 | 中英词典、设置窗口、托盘菜单随语言重建 | 切换语言后所有界面即时生效 |
-| M6 发布 v0.1.0 | 图标、打包 msi/exe、绿色版 zip、Release Notes | 在干净 Windows 机器上安装并正常使用 |
+| M6 发布 v1.0.0 | 图标、打包 msi/exe、绿色版 zip、Release Notes | 在干净 Windows 机器上安装并正常使用 |
 
 ## 9. 工程规范
 
@@ -299,7 +299,7 @@ CREATE INDEX idx_archived_color ON archived_notes(color);
 - **提交**：Conventional Commits（`feat:` / `fix:` / `docs:` / `refactor:` / `chore:`）。
 - **版本**：Semantic Versioning，`0.x` 阶段允许不兼容调整。
 - **数据库**：所有结构变更必须写迁移，禁止直接改已发布版本的表结构。
-- **发布**：打 tag `v0.1.0`，GitHub Release 附 `.msi`、`.exe` 安装包和绿色版 zip。
+- **发布**：打 tag `v1.0.0`，GitHub Release 附 `.msi`、`.exe` 安装包和绿色版 zip。
 
 ## 10. 风险与对策
 
@@ -328,7 +328,7 @@ CREATE INDEX idx_archived_color ON archived_notes(color);
 | 界面语言 | 中英文，默认中文，设置中切换 |
 | 重复保存 | 覆盖同一 `noteId` 的快照，不保留版本 |
 
-## 12. 实现进度（v0.5）
+## 12. 实现进度（v1.0）
 
 > 第 3–7 节是最初的设计稿；本节记录当前代码的真实状态，两者冲突时以本节为准。
 
@@ -349,7 +349,9 @@ CREATE INDEX idx_archived_color ON archived_notes(color);
 - 启动补录：升级到该版本时，把历史库中尚不存在的非空活跃便签补录一次（不覆盖已有快照），旧便签也能立即出现在历史窗口
 - 搜索实现：当前用 `LIKE` 匹配 `plain_text`（对中文更稳定，`%`/`_` 按字面转义），未启用 FTS5
 - M5 国际化与设置：中英文词典、设置面板、托盘菜单随语言重建（设置修改后立即生效）
-- M6 发布：自定义应用图标、MSI/NSIS 安装包、绿色版 zip 与 Release Notes 已生成于 `release/`
+- M6 发布：自定义应用图标、MSI/NSIS 安装包、绿色版 zip 与 Release Notes 已生成于 `release/`（v1.0.0）
+- 窗口控制：右上角新增最小化与悬浮窗按钮；悬浮窗为 132×132 圆形、默认置顶、可拖动，双击恢复原尺寸与位置
+- 格式栏：字号/加粗/颜色/待办固定在便签底部（页脚），失焦时随页脚隐藏，不再跟随选区悬浮
 
 ### 当前默认值
 

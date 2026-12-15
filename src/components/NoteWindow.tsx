@@ -1,4 +1,8 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import {
+  getCurrentWindow,
+  LogicalPosition,
+  LogicalSize,
+} from "@tauri-apps/api/window";
 import {
   useCallback,
   useEffect,
@@ -9,6 +13,7 @@ import {
 } from "react";
 
 import AppSettings from "./AppSettings";
+import FormatToolbar from "./FormatToolbar";
 import NoteSettings from "./NoteSettings";
 import TiptapEditor from "./TiptapEditor";
 import { translate, type I18nKey } from "../i18n";
@@ -32,6 +37,10 @@ type ResizeDir =
   | "NorthWest"
   | "SouthEast"
   | "SouthWest";
+
+const FLOAT_SIZE = 132;
+const NOTE_MIN_WIDTH = 360;
+const NOTE_MIN_HEIGHT = 400;
 
 const RESIZE_HANDLES: { dir: ResizeDir; className: string }[] = [
   { dir: "North", className: "rh-n" },
@@ -58,6 +67,7 @@ export default function NoteWindow({ initial, settings }: Props) {
   const [appSettings, setAppSettings] = useState<Settings>(settings);
   const [dirty, setDirty] = useState(false);
   const [active, setActive] = useState(true);
+  const [isFloating, setIsFloating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimerRef = useRef<number | undefined>(undefined);
   const noteRef = useRef(note);
@@ -65,15 +75,27 @@ export default function NoteWindow({ initial, settings }: Props) {
   const editorRef = useRef<Editor | null>(null);
   editorRef.current = editor;
   const lastColorPickRef = useRef(0);
+  const isFloatingRef = useRef(false);
+  const floatGeometryRef = useRef<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const floatDragRef = useRef<{
+    x: number;
+    y: number;
+    started: boolean;
+  } | null>(null);
 
-  // 窗口失焦：收起菜单、隐藏悬浮条，必要时关闭样式面板
+  // 窗口失焦：收起菜单与底部工具栏；取色器打开时保持布局不跳动
   const handleWindowBlur = useCallback(() => {
-    setActive(false);
     setShowMore(false);
     setShowAppSettings(false);
-    editorRef.current?.commands.blur();
     if (Date.now() - lastColorPickRef.current > 4000) {
+      setActive(false);
       setShowStyle(false);
+      editorRef.current?.commands.blur();
     }
   }, []);
 
@@ -199,7 +221,7 @@ export default function NoteWindow({ initial, settings }: Props) {
     let disposed = false;
 
     const schedule = () => {
-      if (disposed) return;
+      if (disposed || isFloatingRef.current) return;
       if (timer) window.clearTimeout(timer);
       timer = window.setTimeout(async () => {
         try {
@@ -239,6 +261,109 @@ export default function NoteWindow({ initial, settings }: Props) {
   };
 
   const tr = (key: I18nKey) => translate(appSettings.language, key);
+
+  const handleMinimize = async () => {
+    try {
+      await getCurrentWindow().minimize();
+    } catch (err) {
+      console.error("最小化失败:", err);
+    }
+  };
+
+  // 便签 → 圆形悬浮窗：记录原几何尺寸，缩小窗口并置顶
+  const handleEnterFloat = async () => {
+    if (isFloatingRef.current) return;
+    const win = getCurrentWindow();
+
+    try {
+      const [pos, size, scale] = await Promise.all([
+        win.outerPosition(),
+        win.innerSize(),
+        win.scaleFactor(),
+      ]);
+      const geometry = {
+        x: pos.x / scale,
+        y: pos.y / scale,
+        width: size.width / scale,
+        height: size.height / scale,
+      };
+
+      floatGeometryRef.current = geometry;
+      isFloatingRef.current = true;
+      setShowMore(false);
+      setShowStyle(false);
+      setShowAppSettings(false);
+      editorRef.current?.commands.blur();
+      setIsFloating(true);
+
+      await win.setMinSize(new LogicalSize(FLOAT_SIZE, FLOAT_SIZE));
+      await win.setSize(new LogicalSize(FLOAT_SIZE, FLOAT_SIZE));
+      await win.setPosition(
+        new LogicalPosition(
+          geometry.x + (geometry.width - FLOAT_SIZE) / 2,
+          geometry.y + (geometry.height - FLOAT_SIZE) / 2,
+        ),
+      );
+      await win.setResizable(false);
+      await win.setAlwaysOnTop(true);
+    } catch (err) {
+      console.error("切换悬浮窗失败:", err);
+      isFloatingRef.current = false;
+      setIsFloating(false);
+      await win
+        .setMinSize(new LogicalSize(NOTE_MIN_WIDTH, NOTE_MIN_HEIGHT))
+        .catch(() => {});
+      await win.setResizable(true).catch(() => {});
+    }
+  };
+
+  // 双击悬浮窗 → 恢复原来的便签尺寸、位置与置顶状态
+  const handleExitFloat = async () => {
+    if (!isFloatingRef.current) return;
+    const win = getCurrentWindow();
+    const geometry = floatGeometryRef.current;
+
+    try {
+      if (geometry) {
+        await win.setSize(new LogicalSize(geometry.width, geometry.height));
+        await win.setPosition(new LogicalPosition(geometry.x, geometry.y));
+        updateNote({
+          x: geometry.x,
+          y: geometry.y,
+          width: geometry.width,
+          height: geometry.height,
+        });
+      }
+      await win.setMinSize(new LogicalSize(NOTE_MIN_WIDTH, NOTE_MIN_HEIGHT));
+      await win.setResizable(true);
+      await win.setAlwaysOnTop(noteRef.current.pinned);
+    } catch (err) {
+      console.error("恢复便签窗口失败:", err);
+    }
+
+    isFloatingRef.current = false;
+    setIsFloating(false);
+    window.setTimeout(() => editorRef.current?.commands.focus("end"), 50);
+  };
+
+  const handleFloatMouseDown = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    floatDragRef.current = { x: e.clientX, y: e.clientY, started: false };
+  };
+
+  // 移动超过阈值才拖拽，避免吃掉双击
+  const handleFloatMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const drag = floatDragRef.current;
+    if (!drag || drag.started) return;
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) {
+      drag.started = true;
+      getCurrentWindow().startDragging().catch(() => {});
+    }
+  };
+
+  const handleFloatMouseUp = () => {
+    floatDragRef.current = null;
+  };
 
   const handleCreateNew = async () => {
     try {
@@ -300,6 +425,41 @@ export default function NoteWindow({ initial, settings }: Props) {
       getCurrentWindow().startResizeDragging(dir).catch(() => {});
     };
 
+  const floatPreview = note.contentHtml
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (isFloating) {
+    return (
+      <div
+        className="float-shell"
+        title={tr("exitFloat")}
+        onMouseDown={handleFloatMouseDown}
+        onMouseMove={handleFloatMouseMove}
+        onMouseUp={handleFloatMouseUp}
+        onMouseLeave={handleFloatMouseUp}
+        onDoubleClick={handleExitFloat}
+      >
+        <div
+          className="float-bubble"
+          style={{
+            background: hexWithAlpha(note.color, note.opacity),
+            boxShadow: shadowFor(note.shadow),
+          }}
+        >
+          <span className="float-text">
+            {floatPreview || tr("newNote")}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className="window-shell"
@@ -332,6 +492,44 @@ export default function NoteWindow({ initial, settings }: Props) {
             className="note-header-actions"
             onMouseDown={(e) => e.stopPropagation()}
           >
+            <button
+              className="na-btn min"
+              title={tr("minimize")}
+              aria-label={tr("minimize")}
+              onClick={handleMinimize}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M6 12h12" />
+              </svg>
+            </button>
+            <button
+              className="na-btn float"
+              title={tr("floatWindow")}
+              aria-label={tr("floatWindow")}
+              onClick={handleEnterFloat}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="8" />
+                <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
             <button
               className={`na-btn pin${note.pinned ? " active" : ""}`}
               title={note.pinned ? tr("unpin") : tr("pin")}
@@ -381,6 +579,17 @@ export default function NoteWindow({ initial, settings }: Props) {
         </main>
 
         <footer className="note-footer">
+          <div className="footer-format">
+            {editor && (
+              <FormatToolbar
+                editor={editor}
+                language={appSettings.language}
+                onColorPickerOpened={() => {
+                  lastColorPickRef.current = Date.now();
+                }}
+              />
+            )}
+          </div>
           <div className="footer-actions">
             <button
               className="foot-btn"

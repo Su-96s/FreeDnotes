@@ -1,16 +1,20 @@
 import { useEditorState, type Editor } from "@tiptap/react";
 
-import { translate } from "../i18n";
+import { translate, type I18nKey } from "../i18n";
 import type { Language } from "../lib/types";
 
 interface Props {
   editor: Editor;
   language: Language;
+  onColorPickerOpened?: () => void;
 }
 
-export default function BubbleToolbar({ editor, language }: Props) {
-  const tr = (key: Parameters<typeof translate>[1]) =>
-    translate(language, key);
+export default function FormatToolbar({
+  editor,
+  language,
+  onColorPickerOpened,
+}: Props) {
+  const tr = (key: I18nKey) => translate(language, key);
   const state = useEditorState({
     editor,
     selector: ({ editor }) => ({
@@ -80,6 +84,7 @@ export default function BubbleToolbar({ editor, language }: Props) {
         <input
           type="color"
           value={safeColor}
+          onMouseDown={onColorPickerOpened}
           onChange={(e) =>
             editor.chain().focus().setColor(e.target.value).run()
           }

@@ -1,6 +1,6 @@
 [package]
 name = "freednotes"
-version = "0.1.0"
+version = "1.0.0"
 description = "A lightweight, local-first sticky notes app for Windows"
 authors = ["Su-96s"]
 license = "MIT"

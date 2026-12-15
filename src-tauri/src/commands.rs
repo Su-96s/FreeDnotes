@@ -324,6 +324,7 @@ pub(crate) fn show_all_notes(app: &AppHandle) -> CmdResult<()> {
     for note in notes {
         if main_id.as_deref() == Some(note.id.as_str()) {
             if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
             } else {
@@ -340,6 +341,7 @@ pub(crate) fn show_all_notes(app: &AppHandle) -> CmdResult<()> {
 
         let label = format!("note-{}", note.id);
         if let Some(window) = app.get_webview_window(&label) {
+            let _ = window.unminimize();
             let _ = window.show();
             let _ = window.set_focus();
         } else {
@@ -404,6 +406,7 @@ pub(crate) fn open_note_window(app: &AppHandle, note: &Note) -> CmdResult<()> {
 
     let label = format!("note-{}", note.id);
     if let Some(existing) = app.get_webview_window(&label) {
+        let _ = existing.unminimize();
         let _ = existing.show();
         let _ = existing.set_focus();
         return Ok(());

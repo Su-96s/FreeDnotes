@@ -1,5 +1,4 @@
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
-import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -11,7 +10,6 @@ import { useEffect } from "react";
 import { FontSize } from "../editor/fontSize";
 import { translate } from "../i18n";
 import type { Language } from "../lib/types";
-import BubbleToolbar from "./BubbleToolbar";
 
 interface Props {
   contentHtml: string;
@@ -72,20 +70,6 @@ export default function TiptapEditor({
   return (
     <div className="editor-wrap">
       <EditorContent editor={editor} className="editor-content" />
-
-      {editor && (
-        <BubbleMenu
-          editor={editor}
-          className="bubble-toolbar"
-          shouldShow={({ editor, state }) =>
-            editor.isFocused && state.doc.textContent.trim().length > 0
-          }
-          updateDelay={80}
-          options={{ placement: "top", offset: 8 }}
-        >
-          <BubbleToolbar editor={editor} language={language} />
-        </BubbleMenu>
-      )}
     </div>
   );
 }

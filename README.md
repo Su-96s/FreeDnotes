@@ -14,9 +14,9 @@
 
 ### 项目状态
 
-v0.1.0 发布包已生成，位于 `release/` 目录（MSI、NSIS 安装包与绿色版 zip）。
+v1.0.0 发布包已生成，位于 `release/` 目录（MSI、NSIS 安装包与绿色版 zip）。
 
-设计方案见 [docs/design.md](docs/design.md)，版本说明见 [docs/release-notes-v0.1.0.md](docs/release-notes-v0.1.0.md)。
+设计方案见 [docs/design.md](docs/design.md)，版本说明见 [docs/release-notes-v1.0.0.md](docs/release-notes-v1.0.0.md)。
 
 ### 功能特性
 
@@ -26,6 +26,8 @@ v0.1.0 发布包已生成，位于 `release/` 目录（MSI、NSIS 安装包与�
 - 每张便签独立设置颜色、圆角、阴影、透明度
 - SQLite 历史数据库：保存快照、关键词搜索、颜色筛选、软删除与恢复
 - 常驻托盘：新建、显示全部、隐藏全部、退出；关闭窗口不退出程序
+- 右上角最小化与圆形悬浮窗：悬浮窗默认置顶、可拖动，双击恢复原便签
+- 文字格式栏固定在便签底部，不再跟随选区悬浮
 - 单实例、开机自启、窗口位置/尺寸记忆
 - 简体中文 / English 界面切换
 
@@ -33,9 +35,9 @@ v0.1.0 发布包已生成，位于 `release/` 目录（MSI、NSIS 安装包与�
 
 从 `release/` 目录选择：
 
-- `FreeDnotes_0.1.0_x64-setup.exe`：NSIS 安装包，按当前用户安装
-- `FreeDnotes_0.1.0_x64_en-US.msi`：MSI 安装包
-- `FreeDnotes-v0.1.0-portable.zip`：绿色版，解压运行 `freednotes.exe`
+- `FreeDnotes_1.0.0_x64-setup.exe`：NSIS 安装包，按当前用户安装
+- `FreeDnotes_1.0.0_x64_en-US.msi`：MSI 安装包
+- `FreeDnotes-v1.0.0-portable.zip`：绿色版，解压运行 `freednotes.exe`
 
 系统要求：Windows 10/11（x64），需要 Microsoft Edge WebView2 运行时（Win11 默认自带）。
 
@@ -79,11 +81,11 @@ npm run tauri build
 
 Windows 产物位于 `src-tauri/target/release/bundle/`（安装包 `.msi` / `.exe`，免安装版为 `src-tauri/target/release/freednotes.exe`）。
 
-本次 v0.1.0 的发布产物已整理到 `release/`：
+本次 v1.0.0 的发布产物已整理到 `release/`：
 
-- `FreeDnotes_0.1.0_x64_en-US.msi`
-- `FreeDnotes_0.1.0_x64-setup.exe`
-- `FreeDnotes-v0.1.0-portable.zip`
+- `FreeDnotes_1.0.0_x64_en-US.msi`
+- `FreeDnotes_1.0.0_x64-setup.exe`
+- `FreeDnotes-v1.0.0-portable.zip`
 
 若构建时访问 GitHub 超时，可先设置 `TAURI_BUNDLER_TOOLS_GITHUB_MIRROR` 环境变量（例如 `https://ghfast.top`），或在 `NSIS_PATH` 指向本地 NSIS 目录后重试。
 
@@ -97,9 +99,9 @@ Windows 产物位于 `src-tauri/target/release/bundle/`（安装包 `.msi` / `.e
 
 ### Status
 
-v0.1.0 release artifacts are available in `release/` (MSI, NSIS installer and portable zip).
+v1.0.0 release artifacts are available in `release/` (MSI, NSIS installer and portable zip).
 
-See [docs/design.md](docs/design.md) for the design notes and [docs/release-notes-v0.1.0.md](docs/release-notes-v0.1.0.md) for release notes.
+See [docs/design.md](docs/design.md) for the design notes and [docs/release-notes-v1.0.0.md](docs/release-notes-v1.0.0.md) for release notes.
 
 ### Features
 
@@ -109,6 +111,8 @@ See [docs/design.md](docs/design.md) for the design notes and [docs/release-note
 - Per-note color, corner radius, shadow and opacity
 - SQLite history database: snapshots, keyword search, color filter, soft delete and restore
 - Tray-resident: new note, show all, hide all, quit; closing a note keeps the app running
+- Minimize button and circular floating window: stays on top, draggable, double-click to restore
+- Formatting bar docked at the bottom of the note instead of floating over the text
 - Single instance, launch at login, window position/size memory
 - Simplified Chinese / English UI
 
@@ -116,9 +120,9 @@ See [docs/design.md](docs/design.md) for the design notes and [docs/release-note
 
 Choose one of the following from `release/`:
 
-- `FreeDnotes_0.1.0_x64-setup.exe`: NSIS installer, installs per user
-- `FreeDnotes_0.1.0_x64_en-US.msi`: MSI installer
-- `FreeDnotes-v0.1.0-portable.zip`: portable build, run `freednotes.exe` after extracting
+- `FreeDnotes_1.0.0_x64-setup.exe`: NSIS installer, installs per user
+- `FreeDnotes_1.0.0_x64_en-US.msi`: MSI installer
+- `FreeDnotes-v1.0.0-portable.zip`: portable build, run `freednotes.exe` after extracting
 
 Requirements: Windows 10/11 (x64) with the Microsoft Edge WebView2 runtime (included in Windows 11 by default).
 
