@@ -51,6 +51,12 @@ const zh = {
   autoLaunch: "开机时自动启动",
   language: "界面语言",
   autoLaunchHint: "开启后，登录 Windows 时会自动启动 FreeDnotes。",
+  dataLocation: "数据存储位置",
+  openDataDir: "打开数据目录",
+  backupData: "备份数据",
+  backupDone: "已备份到 backups 目录",
+  backupFailed: "备份失败",
+  dataLocationHint: "便签、历史库和设置都保存在软件目录的 data 文件夹，复制整个文件夹即可换电脑继续使用；目录不可写时会自动回退到用户目录。",
 } as const;
 
 export type I18nKey = keyof typeof zh;
@@ -106,6 +112,12 @@ const en: Record<I18nKey, string> = {
   autoLaunch: "Launch at login",
   language: "Language",
   autoLaunchHint: "FreeDnotes will start automatically when you sign in to Windows.",
+  dataLocation: "Data location",
+  openDataDir: "Open data folder",
+  backupData: "Back up data",
+  backupDone: "Backed up to the backups folder",
+  backupFailed: "Backup failed",
+  dataLocationHint: "Notes, history and settings live in the data folder next to the app, so you can move everything by copying the folder. If it is not writable, the app falls back to your user profile.",
 };
 
 export function translate(language: Language, key: I18nKey): string {

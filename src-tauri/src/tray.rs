@@ -5,7 +5,7 @@ use tauri::{
 };
 
 use crate::commands::{
-    create_note_and_open, hide_all_notes, show_all_notes, AppState,
+    create_note_and_open, hide_all_notes, show_open_notes, AppState,
 };
 
 const TRAY_ID: &str = "free-dnotes-tray";
@@ -28,7 +28,7 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(
         app,
         "tray-show",
-        if en { "Show all notes" } else { "显示全部便签" },
+        if en { "Show open notes" } else { "显示已打开便签" },
         true,
         None::<&str>,
     )?;
@@ -70,7 +70,7 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 let _ = create_note_and_open(app);
             }
             "tray-show" => {
-                let _ = show_all_notes(app);
+                let _ = show_open_notes(app);
             }
             "tray-hide" => hide_all_notes(app),
             "tray-quit" => app.exit(0),
@@ -81,9 +81,13 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
                 ..
+            }
+            | TrayIconEvent::DoubleClick {
+                button: MouseButton::Left,
+                ..
             } = event
             {
-                let _ = show_all_notes(tray.app_handle());
+                let _ = show_open_notes(tray.app_handle());
             }
         });
 

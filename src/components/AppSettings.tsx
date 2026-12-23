@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 
 import { translate, type I18nKey } from "../i18n";
-import { saveSettings } from "../lib/api";
+import { backupData, getDataDir, openDataDir, saveSettings } from "../lib/api";
 import type { Language, Settings } from "../lib/types";
 
 interface Props {
@@ -20,6 +20,10 @@ export default function AppSettings({
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dataDir, setDataDir] = useState("");
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
   const tr = (key: I18nKey) => translate(settings.language, key);
 
   useEffect(() => {
@@ -29,6 +33,9 @@ export default function AppSettings({
         // 插件不可用时保留 settings.json 中的值
       })
       .finally(() => setReady(true));
+    getDataDir()
+      .then(setDataDir)
+      .catch(() => {});
   }, []);
 
   const toggleAutoLaunch = async () => {    if (!ready || busy) return;
@@ -68,6 +75,31 @@ export default function AppSettings({
     }
   };
 
+  const handleOpenDataDir = async () => {
+    setBackupError(null);
+    try {
+      await openDataDir();
+    } catch (err) {
+      setBackupError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    setBackupNotice(null);
+    setBackupError(null);
+    try {
+      await backupData();
+      setBackupNotice(tr("backupDone"));
+    } catch (err) {
+      setBackupError(tr("backupFailed"));
+      console.warn("备份数据失败:", err);
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   return (
     <div
       className="settings-popover"
@@ -104,6 +136,29 @@ export default function AppSettings({
 
       {error && <div className="sp-error">{error}</div>}
       <div className="sp-hint">{tr("autoLaunchHint")}</div>
+
+      <section className="sp-section">
+        <div className="sp-label">{tr("dataLocation")}</div>
+        <div className="sp-path" title={dataDir}>
+          {dataDir}
+        </div>
+        <div className="sp-data-actions">
+          <button type="button" className="sp-btn" onClick={handleOpenDataDir}>
+            {tr("openDataDir")}
+          </button>
+          <button
+            type="button"
+            className="sp-btn"
+            disabled={backupBusy}
+            onClick={handleBackup}
+          >
+            {tr("backupData")}
+          </button>
+        </div>
+        {backupNotice && <div className="sp-hint">{backupNotice}</div>}
+        {backupError && <div className="sp-error">{backupError}</div>}
+        <div className="sp-hint">{tr("dataLocationHint")}</div>
+      </section>
     </div>
   );
 }

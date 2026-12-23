@@ -11,22 +11,17 @@ pub fn run() {
     tauri::Builder::default()
         // 单实例插件必须第一个注册
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            let _ = commands::show_all_notes(app);
+            let _ = commands::show_open_notes(app);
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
         ))
-        // 点击关闭按钮 / Alt+F4 时隐藏到托盘，不退出应用
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
-            }
-        })
         .setup(|app| {
-            let data_dir = app.path().app_data_dir()?;
+            // 便携模式：优先使用 exe 同级的 data 目录，无法写入时回退用户目录
+            let legacy_dir = app.path().app_data_dir()?;
+            let data_dir = storage::resolve_data_dir(legacy_dir);
             let state = commands::AppState::new(data_dir)?;
 
             // 旧版本便签从未进过历史库，升级后补录一次，不覆盖已有快照。
@@ -52,6 +47,9 @@ pub fn run() {
             commands::delete_note,
             commands::get_settings,
             commands::save_settings,
+            commands::get_data_dir,
+            commands::open_data_dir,
+            commands::backup_data,
             commands::create_note_window,
             commands::set_main_note,
             commands::save_note_to_archive,
@@ -62,12 +60,17 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|_app, event| {
+        .run(|app, event| match event {
             // 所有窗口关闭时保持托盘运行；只有显式退出（app.exit）才允许结束进程
-            if let tauri::RunEvent::ExitRequested { code, api, .. } = event {
+            tauri::RunEvent::ExitRequested { code, api, .. } => {
                 if code.is_none() {
                     api.prevent_exit();
                 }
             }
+            // 退出前把 WAL 合并回 archive.db，保证单文件数据库完整
+            tauri::RunEvent::Exit => {
+                let _ = app.state::<commands::AppState>().archive.checkpoint();
+            }
+            _ => {}
         });
 }

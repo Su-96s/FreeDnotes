@@ -55,6 +55,23 @@ impl Archive {
         self.conn.lock().map_err(|e| e.to_string())
     }
 
+    /// 把 WAL 日志合并回主数据库文件，退出或备份前调用。
+    pub fn checkpoint(&self) -> Result<(), String> {
+        let conn = self.lock()?;
+        conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+            .map_err(|e| format!("合并历史数据库失败: {e}"))?;
+        Ok(())
+    }
+
+    /// 用 VACUUM INTO 导出一致的数据库副本（包含 WAL 中尚未合并的数据）。
+    pub fn backup_to(&self, dest: &std::path::Path) -> Result<(), String> {
+        let conn = self.lock()?;
+        let path = dest.to_string_lossy().replace('\'', "''");
+        conn.execute_batch(&format!("VACUUM INTO '{path}'"))
+            .map_err(|e| format!("备份历史数据库失败: {e}"))?;
+        Ok(())
+    }
+
     /// 以 noteId 为键 upsert 快照；重复保存覆盖旧快照并刷新 savedAt。
     pub fn save_snapshot(&self, note: &Note) -> Result<ArchiveRecord, String> {
         let plain_text = html_to_text(&note.content_html);
@@ -354,6 +371,30 @@ mod tests {
             "补录内容"
         );
         assert!(archive.get(&blank.id).unwrap().is_none());
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn backup_creates_readable_copy() {
+        let (archive, dir) = temp_archive();
+        let note = note_with("<p>备份内容</p>");
+        archive.save_snapshot(&note).unwrap();
+        archive.checkpoint().unwrap();
+
+        let backup = dir.join("backup.db");
+        archive.backup_to(&backup).unwrap();
+        assert!(backup.exists());
+
+        let conn = Connection::open(&backup).unwrap();
+        let text: String = conn
+            .query_row(
+                "SELECT plain_text FROM archived_notes WHERE note_id = ?1",
+                params![note.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(text, "备份内容");
 
         let _ = std::fs::remove_dir_all(dir);
     }

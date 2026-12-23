@@ -621,6 +621,41 @@ button {
   color: #ff8a8a;
 }
 
+.sp-path {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.75);
+  word-break: break-all;
+  user-select: text;
+}
+
+.sp-data-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sp-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f0f0f0;
+  font-size: 11px;
+  cursor: pointer;
+}
+.sp-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+.sp-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ====== 底部状态栏 ====== */
 .note-footer {
   height: 32px;

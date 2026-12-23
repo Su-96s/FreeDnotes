@@ -10,6 +10,7 @@ use crate::storage::Store;
 pub struct AppState {
     pub store: Store,
     pub archive: Archive,
+    data_dir: PathBuf,
     lock: Mutex<()>,
     main_note_id: Mutex<Option<String>>,
 }
@@ -18,7 +19,8 @@ impl AppState {
     pub fn new(dir: PathBuf) -> Result<Self, String> {
         Ok(Self {
             store: Store::new(dir.clone()),
-            archive: Archive::new(dir)?,
+            archive: Archive::new(dir.clone())?,
+            data_dir: dir,
             lock: Mutex::new(()),
             main_note_id: Mutex::new(None),
         })
@@ -26,11 +28,6 @@ impl AppState {
 
     fn guard(&self) -> Result<std::sync::MutexGuard<'_, ()>, String> {
         self.lock.lock().map_err(|e| e.to_string())
-    }
-
-    pub fn notes(&self) -> CmdResult<Vec<Note>> {
-        let _guard = self.guard()?;
-        self.store.load_notes()
     }
 
     pub fn settings(&self) -> CmdResult<Settings> {
@@ -42,10 +39,6 @@ impl AppState {
         if let Ok(mut guard) = self.main_note_id.lock() {
             *guard = id;
         }
-    }
-
-    pub fn main_note(&self) -> Option<String> {
-        self.main_note_id.lock().ok().and_then(|guard| guard.clone())
     }
 }
 
@@ -167,6 +160,61 @@ pub fn save_settings(
     }
     let _ = crate::tray::build_tray(&app);
     Ok(settings)
+}
+
+/// 数据目录固定在 %APPDATA%\com.su96s.freednotes，与安装版本无关。
+#[tauri::command]
+pub fn get_data_dir(state: State<'_, AppState>) -> String {
+    state.data_dir.to_string_lossy().to_string()
+}
+
+#[tauri::command]
+pub fn open_data_dir(state: State<'_, AppState>) -> CmdResult<()> {
+    let dir = &state.data_dir;
+    std::fs::create_dir_all(dir).map_err(|e| format!("创建数据目录失败: {e}"))?;
+
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .arg(dir)
+            .spawn()
+            .map_err(|e| format!("打开数据目录失败: {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = dir;
+        Err("仅支持 Windows".to_string())
+    }
+}
+
+/// 把当前数据复制到 backups/freednotes-<时间>，方便手动迁移或留档。
+#[tauri::command]
+pub fn backup_data(state: State<'_, AppState>) -> CmdResult<String> {
+    let _guard = state.guard()?;
+    let dir = &state.data_dir;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+    let mut backup_dir = dir.join("backups").join(format!("freednotes-{stamp}"));
+    let mut suffix = 1;
+    while backup_dir.exists() {
+        backup_dir = dir
+            .join("backups")
+            .join(format!("freednotes-{stamp}-{suffix}"));
+        suffix += 1;
+    }
+    std::fs::create_dir_all(&backup_dir)
+        .map_err(|e| format!("创建备份目录失败: {e}"))?;
+
+    for name in ["notes.json", "settings.json"] {
+        let source = dir.join(name);
+        if source.exists() {
+            std::fs::copy(&source, backup_dir.join(name))
+                .map_err(|e| format!("备份 {name} 失败: {e}"))?;
+        }
+    }
+    state.archive.backup_to(&backup_dir.join("archive.db"))?;
+
+    Ok(backup_dir.to_string_lossy().to_string())
 }
 
 /// 创建便签并打开一个对应的独立窗口（固定在主屏幕居中）。
@@ -309,65 +357,24 @@ pub(crate) fn create_note_and_open(app: &AppHandle) -> CmdResult<Note> {
     Ok(note)
 }
 
-/// 显示所有便签：主窗口负责的便签直接显示主窗口，其余便签按需打开/显示。
-pub(crate) fn show_all_notes(app: &AppHandle) -> CmdResult<()> {
-    let state = app.state::<AppState>();
-    let notes = state.notes()?;
-    let main_id = state.main_note();
-
-    if notes.is_empty() {
-        return create_note_and_open(app).map(|_| ());
-    }
-
+/// 显示当前已打开且未关闭的便签窗口（包括隐藏/最小化的）。
+/// 不会把数据库里未打开的历史便签全部弹出来；没有任何打开的便签时新建一张默认便签。
+pub(crate) fn show_open_notes(app: &AppHandle) -> CmdResult<()> {
     let mut shown = false;
 
-    for note in notes {
-        if main_id.as_deref() == Some(note.id.as_str()) {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            } else {
-                let _ = open_note_window(app, &note);
-            }
-            shown = true;
-            continue;
-        }
-
-        // 空白便签不批量弹出，避免一次打开一堆空窗口
-        if is_blank_html(&note.content_html) {
-            continue;
-        }
-
-        let label = format!("note-{}", note.id);
-        if let Some(window) = app.get_webview_window(&label) {
+    for (label, window) in app.webview_windows() {
+        if label == "main" || label.starts_with("note-") {
             let _ = window.unminimize();
             let _ = window.show();
             let _ = window.set_focus();
-        } else {
-            let _ = open_note_window(app, &note);
+            shown = true;
         }
-        shown = true;
     }
 
     if !shown {
         return create_note_and_open(app).map(|_| ());
     }
     Ok(())
-}
-
-fn is_blank_html(html: &str) -> bool {
-    let mut text = String::new();
-    let mut in_tag = false;
-    for ch in html.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag => text.push(ch),
-            _ => {}
-        }
-    }
-    text.trim().is_empty()
 }
 
 pub(crate) fn hide_all_notes(app: &AppHandle) {

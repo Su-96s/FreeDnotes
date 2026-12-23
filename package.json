@@ -1,7 +1,7 @@
 {
   "name": "freednotes",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A lightweight, local-first sticky notes app for Windows",
   "license": "MIT",
   "author": "Su-96s",

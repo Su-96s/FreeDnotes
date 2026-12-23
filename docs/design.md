@@ -1,7 +1,7 @@
 # FreeDnotes 设计文档
 
-> 状态：v1.0（M1–M6 已实现，v1.0.0 发布）
-> 最后更新：2026-12-05
+> 状态：v1.1（M1–M6 已实现，v1.1.0 发布）
+> 最后更新：2026-12-23
 > 维护者：Su-96s
 
 ## 1. 产品定位
@@ -211,12 +211,21 @@ CREATE INDEX idx_archived_color ON archived_notes(color);
 
 ### 5.5 存储位置
 
+便携模式：数据默认放在软件所在目录的 `data` 文件夹，复制整个文件夹即可迁移到另一台电脑。
+
 | 文件 | 路径 | 说明 |
 |---|---|---|
-| 活跃便签 | `%APPDATA%\com.su96s.freednotes\notes.json` | 当前所有便签 |
-| 设置 | `%APPDATA%\com.su96s.freednotes\settings.json` | 全局设置 |
-| 历史库 | `%APPDATA%\com.su96s.freednotes\archive.db` | SQLite，WAL 模式 |
-| 备份 | `%APPDATA%\com.su96s.freednotes\notes.backup.json` | 上次成功写入的副本 |
+| 活跃便签 | `data\notes.json` | 当前所有便签 |
+| 设置 | `data\settings.json` | 全局设置 |
+| 历史库 | `data\archive.db` | SQLite，WAL 模式 |
+| 备份 | `data\notes.backup.json` | 上次成功写入的副本 |
+| 手动备份 | `data\backups\` | 设置面板「备份数据」生成的快照 |
+
+启动顺序：
+
+1. 优先使用 exe 同级的 `data` 目录，写入探测通过即启用便携模式。
+2. 首次启用时若 `data` 为空，把旧版本留在 `%APPDATA%\com.su96s.freednotes\` 的便签、历史库与设置复制过来，并写入 `.initialized` 标记，之后不再重复迁移。
+3. 软件目录不可写（如装在受保护的系统路径）时，回退到 `%APPDATA%\com.su96s.freednotes\`。
 
 ### 5.6 写入策略
 
@@ -291,7 +300,7 @@ CREATE INDEX idx_archived_color ON archived_notes(color);
 | M3 多窗与托盘 | 多窗口管理、托盘菜单、开机自启、位置恢复 | 从托盘能管理全部便签并恢复位置 |
 | M4 历史库 | SQLite 建库与迁移、保存/软删除/恢复、FTS5 搜索、历史窗口、颜色筛选与批量操作 | 搜索命中正文，删除项可恢复 |
 | M5 国际化与设置 | 中英词典、设置窗口、托盘菜单随语言重建 | 切换语言后所有界面即时生效 |
-| M6 发布 v1.0.0 | 图标、打包 msi/exe、绿色版 zip、Release Notes | 在干净 Windows 机器上安装并正常使用 |
+| M6 发布 v1.1.0 | 图标、打包 msi/exe、绿色版 zip、Release Notes | 在干净 Windows 机器上安装并正常使用 |
 
 ## 9. 工程规范
 
@@ -299,7 +308,7 @@ CREATE INDEX idx_archived_color ON archived_notes(color);
 - **提交**：Conventional Commits（`feat:` / `fix:` / `docs:` / `refactor:` / `chore:`）。
 - **版本**：Semantic Versioning，`0.x` 阶段允许不兼容调整。
 - **数据库**：所有结构变更必须写迁移，禁止直接改已发布版本的表结构。
-- **发布**：打 tag `v1.0.0`，GitHub Release 附 `.msi`、`.exe` 安装包和绿色版 zip。
+- **发布**：打 tag `v1.1.0`，GitHub Release 附 `.msi`、`.exe` 安装包和绿色版 zip。
 
 ## 10. 风险与对策
 
@@ -337,8 +346,9 @@ CREATE INDEX idx_archived_color ON archived_notes(color);
 - M1 数据层：notes.json 原子写入、备份回退、设置读写
 - M2 编辑与界面：Tiptap 富文本、每张便签独立颜色/圆角/阴影/透明度、自动保存、Ctrl+S、置顶、无边框拖动/缩放
 - 多窗口：新建便签层叠错开 28px；空便签关闭自动删除
-- 托盘常驻：新建便签 / 显示全部便签 / 隐藏全部便签 / 退出；左键单击托盘显示全部
-- 关闭到托盘：点击关闭或 Alt+F4 隐藏窗口，进程继续运行
+- 托盘常驻：新建便签 / 显示已打开便签 / 隐藏全部便签 / 退出；左键单击或双击托盘只恢复当前仍打开的便签窗口，没有任何打开的便签时新建一张默认便签，不会把数据库里未打开的便签全部弹出
+- 关闭便签：点击关闭或 Alt+F4 关闭当前窗口（关闭前立即保存，空便签直接删除），数据保留在活跃数据与历史库中，进程继续常驻托盘
+- 数据目录：便携模式，数据保存在 exe 同级 `data` 文件夹，复制整个文件夹即可换电脑继续使用；首次运行会从 `%APPDATA%` 迁移旧数据，软件目录不可写时自动回退；设置面板可查看路径、打开目录并手动备份（`backups/`）
 - 单实例：重复启动只唤起已有实例
 - 开机自启：设置面板开关；自启时带 `--hidden` 隐藏主窗口
 - 位置/大小记忆：窗口移动/缩放后写入 notes.json；便签窗口从托盘打开时按记录恢复
@@ -349,7 +359,7 @@ CREATE INDEX idx_archived_color ON archived_notes(color);
 - 启动补录：升级到该版本时，把历史库中尚不存在的非空活跃便签补录一次（不覆盖已有快照），旧便签也能立即出现在历史窗口
 - 搜索实现：当前用 `LIKE` 匹配 `plain_text`（对中文更稳定，`%`/`_` 按字面转义），未启用 FTS5
 - M5 国际化与设置：中英文词典、设置面板、托盘菜单随语言重建（设置修改后立即生效）
-- M6 发布：自定义应用图标、MSI/NSIS 安装包、绿色版 zip 与 Release Notes 已生成于 `release/`（v1.0.0）
+- M6 发布：自定义应用图标、MSI/NSIS 安装包、绿色版 zip 与 Release Notes 已生成于 `release/`（v1.1.0）
 - 窗口控制：右上角新增最小化与悬浮窗按钮；悬浮窗为 132×132 圆形、默认置顶、可拖动，双击恢复原尺寸与位置
 - 格式栏：字号/加粗/颜色/待办固定在便签底部（页脚），失焦时随页脚隐藏，不再跟随选区悬浮
 
@@ -360,7 +370,7 @@ CREATE INDEX idx_archived_color ON archived_notes(color);
 | 窗口尺寸 | 520×640，最小 360×400 |
 | 不透明度 | 100% |
 | 新建位置 | 主屏居中 + 28px 层叠 |
-| 关闭行为 | 隐藏到托盘 |
+| 关闭行为 | 关闭当前便签窗口（保留数据），应用常驻托盘 |
 | 界面语言 | 简体中文 / English |
 
 ### 待完成

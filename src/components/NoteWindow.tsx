@@ -170,23 +170,34 @@ export default function NoteWindow({ initial, settings }: Props) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // 关闭窗口 = 隐藏到托盘；空便签直接删除
+  // 关闭便签 = 关闭当前窗口（数据保留，可在历史库里找回）；空便签直接删除
+  const closeCurrentNote = async (win: ReturnType<typeof getCurrentWindow>) => {
+    const current = noteRef.current;
+    const html = current.contentHtml;
+    const isEmpty = !html || html.replace(/<[^>]+>/g, "").trim() === "";
+
+    try {
+      if (isEmpty) {
+        await deleteNote(current.id);
+      } else {
+        // 关闭前立即落盘，避免 500ms 防抖尚未触发导致最后输入丢失
+        await saveNote(current);
+      }
+    } catch (err) {
+      console.warn("关闭前保存便签失败:", err);
+    }
+
+    await win.destroy().catch(() => {});
+  };
+
   useEffect(() => {
     const win = getCurrentWindow();
     let unlisten: (() => void) | undefined;
 
     win
-      .onCloseRequested(async () => {
-        const html = noteRef.current.contentHtml;
-        const isEmpty = !html || html.replace(/<[^>]+>/g, "").trim() === "";
-        if (isEmpty) {
-          try {
-            await deleteNote(noteRef.current.id);
-          } catch (err) {
-            console.warn("删除空便签失败:", err);
-          }
-          await win.destroy().catch(() => {});
-        }
+      .onCloseRequested(async (event) => {
+        event.preventDefault();
+        await closeCurrentNote(win);
       })
       .then((fn) => {
         unlisten = fn;
@@ -198,20 +209,7 @@ export default function NoteWindow({ initial, settings }: Props) {
   }, []);
 
   const handleClose = async () => {
-    const win = getCurrentWindow();
-    const html = noteRef.current.contentHtml;
-    const isEmpty = !html || html.replace(/<[^>]+>/g, "").trim() === "";
-
-    try {
-      if (isEmpty) {
-        await deleteNote(noteRef.current.id);
-        await win.destroy();
-      } else {
-        await win.hide();
-      }
-    } catch (err) {
-      console.error("关闭便签失败:", err);
-    }
+    await closeCurrentNote(getCurrentWindow());
   };
 
   // 记录窗口位置和尺寸，供下次打开时恢复

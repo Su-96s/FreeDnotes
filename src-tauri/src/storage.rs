@@ -4,6 +4,66 @@ use std::path::{Path, PathBuf};
 
 use crate::models::{Note, Settings};
 
+/// 便携模式：数据放在 exe 同级的 data 目录，复制整个文件夹即可迁移到另一台电脑。
+/// 目录不可写（例如装在受保护的系统路径）时回退到用户目录。
+pub fn resolve_data_dir(legacy: PathBuf) -> PathBuf {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|path| path.parent().map(Path::to_path_buf));
+    match exe_dir {
+        Some(dir) => resolve_data_dir_in(&dir, legacy),
+        None => legacy,
+    }
+}
+
+fn resolve_data_dir_in(exe_dir: &Path, legacy: PathBuf) -> PathBuf {
+    let portable = exe_dir.join("data");
+    if portable == legacy {
+        return legacy;
+    }
+    if !ensure_writable(&portable) {
+        return legacy;
+    }
+    migrate_legacy(&legacy, &portable);
+    portable
+}
+
+/// 创建目录并写入探测文件，确认当前用户有写权限。
+fn ensure_writable(dir: &Path) -> bool {
+    if fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(".write-probe");
+    if fs::write(&probe, b"1").is_err() {
+        return false;
+    }
+    let _ = fs::remove_file(&probe);
+    true
+}
+
+/// 首次启用便携目录时，把旧版本留在用户目录的数据复制过来，
+/// 避免升级后看不到原有便签与历史记录。完成后写入标记，不再重复迁移。
+fn migrate_legacy(legacy: &Path, portable: &Path) {
+    let marker = portable.join(".initialized");
+    if marker.exists() {
+        return;
+    }
+    for name in [
+        "notes.json",
+        "notes.backup.json",
+        "settings.json",
+        "archive.db",
+        "archive.db-wal",
+    ] {
+        let source = legacy.join(name);
+        let target = portable.join(name);
+        if source.exists() && !target.exists() {
+            let _ = fs::copy(&source, &target);
+        }
+    }
+    let _ = fs::write(&marker, b"FreeDnotes portable data\n");
+}
+
 pub struct Store {
     dir: PathBuf,
 }
@@ -142,6 +202,45 @@ mod tests {
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].id, note.id);
         cleanup(&store);
+    }
+
+    #[test]
+    fn portable_dir_is_used_next_to_exe() {
+        let root = std::env::temp_dir().join(format!("freednotes-portable-{}", uuid::Uuid::new_v4()));
+        let exe_dir = root.join("app");
+        let legacy = root.join("legacy");
+        fs::create_dir_all(&exe_dir).unwrap();
+        fs::create_dir_all(&legacy).unwrap();
+        fs::write(legacy.join("notes.json"), b"[]").unwrap();
+
+        let resolved = resolve_data_dir_in(&exe_dir, legacy.clone());
+        assert_eq!(resolved, exe_dir.join("data"));
+        // 旧数据被一次性迁移过来
+        assert!(resolved.join("notes.json").exists());
+        assert!(resolved.join(".initialized").exists());
+
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn migration_runs_only_once() {
+        let root = std::env::temp_dir().join(format!("freednotes-portable-{}", uuid::Uuid::new_v4()));
+        let exe_dir = root.join("app");
+        let legacy = root.join("legacy");
+        fs::create_dir_all(&exe_dir).unwrap();
+        fs::create_dir_all(&legacy).unwrap();
+        fs::write(legacy.join("notes.json"), b"[]").unwrap();
+
+        let portable = resolve_data_dir_in(&exe_dir, legacy.clone());
+        // 用户清空便携目录后，不应再次从旧目录拉回旧数据
+        fs::remove_file(portable.join("notes.json")).unwrap();
+        fs::write(legacy.join("notes.json"), b"[1]").unwrap();
+
+        let again = resolve_data_dir_in(&exe_dir, legacy);
+        assert_eq!(again, portable);
+        assert!(!again.join("notes.json").exists());
+
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

@@ -37,3 +37,9 @@ export const restoreArchivedNote = (id: string) =>
   invoke<Note>("restore_archived_note", { id });
 
 export const openHistoryWindow = () => invoke<void>("open_history_window");
+
+export const getDataDir = () => invoke<string>("get_data_dir");
+
+export const openDataDir = () => invoke<void>("open_data_dir");
+
+export const backupData = () => invoke<string>("backup_data");
